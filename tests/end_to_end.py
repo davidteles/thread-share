@@ -348,7 +348,7 @@ def test_the_usual_port_is_used_when_it_is_free():
     """People who separate their networks need to know it for their firewall."""
 
     def port() -> int:
-        share = start(BUILD)
+        share = start(BUILD, usual_port=True)
         share.stop()
         return share.port
 

@@ -218,6 +218,10 @@ struct share *share_start(const struct dataset *ds, const struct share_options *
         return NULL;
     }
     share->dataset = *ds;
+    const uint64_t version = dataset_version(ds);
+    if (options->renew) {
+        dataset_renew(&share->dataset, (uint64_t) time(NULL));
+    }
     share->log = options->log;
     share->log_context = options->log_context;
     share->started_at = now_ms();
@@ -234,6 +238,8 @@ struct share *share_start(const struct dataset *ds, const struct share_options *
         return NULL;
     }
     share->expires_at = now_ms() + (int64_t) seconds * 1000;
+    note(share, "the network's version is %s%s", version == 0 ? "0" : version < 1000000000 ? "a number" : "a date",
+         options->renew ? ", handed out with a new one" : "");
     note(share, "ready: %u seconds, port %u, IPv4 %s, IPv6 %s, announcement %s, network on channel %d with %zu bytes",
          seconds, share->udp.port, share->udp.fd4 >= 0 ? "yes" : "no", share->udp.fd6 >= 0 ? "yes" : "no",
          options->hidden ? "off" : options->service_name != NULL ? "with its own name" : "on",

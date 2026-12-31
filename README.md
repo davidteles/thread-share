@@ -19,7 +19,7 @@ _The networks and codes in these pictures are made up._
 
 No Thread radio, extra hardware or special Apple permission is needed. A Linux and macOS command line is included.
 
-> **Status: early.** It has been tested against OpenThread's official commissioner. SmartThings finds the code, but nobody has completed the whole join with a commercial app yet.
+> **Status: early.** It has been tested against OpenThread's official commissioner. SmartThings accepts the code and a Samsung soundbar takes the network's details, but it hasn't really joined yet.
 
 ## How to use it
 
@@ -56,6 +56,8 @@ No Thread radio, extra hardware or special Apple permission is needed. A Linux a
    </p>
 
 **Do you separate your networks (VLANs)?** The other border router itself connects to your Mac, not the phone with the app. Let it reach the Mac on **UDP port 46500** while it joins, and let mDNS through between the two networks. You can choose another port in the app under **Thread Share → Settings…**, or with `--port` on the command line.
+
+**Does the border router take the details but stay on its old network?** Some networks, such as Apple's, have version 0, and the router may prefer its own newer one. That's a guess so far. **Thread Share → Settings… → Give the network a new version** (or `--renew`) hands the network out with today's date as its version. The name and keys stay the same, but the new version spreads to all devices of the network, and that can't be undone.
 
 ## Command line
 

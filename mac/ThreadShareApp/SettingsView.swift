@@ -1,7 +1,7 @@
 import SwiftUI
 import ThreadShareKit
 
-/// Settings that few people need: only the port, for homes with a firewall between their networks.
+/// Settings that few people need: for homes with a firewall between their networks, and for picky border routers.
 struct SettingsView: View {
     private static let key = "port"
 
@@ -9,7 +9,10 @@ struct SettingsView: View {
         UserDefaults.standard.string(forKey: key).flatMap(Sharing.port(from:)) ?? Sharing.usualPort
     }
 
+    static var renews: Bool { UserDefaults.standard.bool(forKey: "renew") }
+
     @State private var text = String(savedPort)
+    @AppStorage("renew") private var renew = false
 
     var body: some View {
         Form {
@@ -29,6 +32,15 @@ struct SettingsView: View {
                 } else {
                     Hint("The other border router connects to this Mac on this port. It counts from the next code.")
                 }
+            }
+            Section {
+                Toggle("Give the network a new version", isOn: $renew)
+            } footer: {
+                Hint(
+                    """
+                    Only for a border router that takes the details but doesn't join. The new version spreads to \
+                    all devices of the network, and that can't be undone. Its name and keys stay the same.
+                    """)
             }
         }
         .formStyle(.grouped)

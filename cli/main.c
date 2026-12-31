@@ -41,6 +41,9 @@ static void usage(FILE *out)
           "  --seconds N   how long the code works, 30 to 600 (default 300)\n"
           "  --name TEXT   the name other devices see\n"
           "  --port N      the UDP port (default 46500, or a free one when that is taken)\n"
+          "  --renew       hand the network out with a new version (its active timestamp). Only for\n"
+          "                border routers that take the details but don't join: the new version\n"
+          "                spreads to all devices of the network, and that can't be undone\n"
           "  --log FILE    write what happens to a file, for a bug report. It leaves out the\n"
           "                code, the network's name and keys, and addresses\n"
           "  --plain       simple lines for scripts, no QR code\n"
@@ -199,6 +202,8 @@ int main(int argc, char **argv)
             plain = true;
         } else if (strcmp(argv[i], "--hidden") == 0) {
             options.hidden = true;
+        } else if (strcmp(argv[i], "--renew") == 0) {
+            options.renew = true;
         } else if (strcmp(argv[i], "--name") == 0 && *value != '\0') {
             options.service_name = value;
             i++;

@@ -10,6 +10,7 @@ uv run tests/official.py build     (needs scripts/get-commissioner.sh first)
 import json
 import os
 import pty
+import re
 import select
 import subprocess
 import sys
@@ -64,6 +65,18 @@ def test_openthreads_commissioner_gets_the_network(tmp_path):
         assert '"ExtendedPanId": "02784020fbd06377"' in output, output
         assert '"NetworkMasterKey": "c3d8c8cf8a427b13facf757d2bab1249"' in output, output
         assert share.finish() == (0, ["state=connected", "state=done"])
+    finally:
+        share.stop()
+
+
+@pytest.mark.parametrize("renew", [False, True])
+def test_the_version_only_changes_when_asked(tmp_path, renew):
+    share = start(BUILD, *(["--renew"] if renew else []))
+    try:
+        output = commission(tmp_path, share.port, share.code)
+        version = int(re.search(r'"ActiveTimestamp": \{\s*"Seconds": (\d+)', output)[1])
+        assert abs(version - time.time()) < 60 if renew else version == 1
+        assert '"NetworkMasterKey": "c3d8c8cf8a427b13facf757d2bab1249"' in output, output
     finally:
         share.stop()
 

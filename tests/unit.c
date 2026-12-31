@@ -137,6 +137,23 @@ static size_t ask(struct agent *agent, const char *head, size_t head_len, const 
 
 #define ASK(agent, head, payload, reply) ask(agent, head, sizeof(head) - 1, payload, sizeof(payload) - 1, reply)
 
+static void test_dataset_version(void)
+{
+    struct dataset ds = example_dataset();
+    CHECK(dataset_version(&ds) == 1);
+    const struct dataset before = ds;
+    dataset_renew(&ds, 1798700000);
+    CHECK(dataset_version(&ds) == 1798700000);
+    CHECK(ds.len == before.len);
+    size_t changed = 0;
+    for (size_t i = 0; i < ds.len; i++) {
+        changed += ds.bytes[i] != before.bytes[i];
+    }
+    CHECK(changed <= 6);
+    dataset_renew(&ds, 5); /* a wrong clock must not make it older */
+    CHECK(dataset_version(&ds) == 1798700001);
+}
+
 static void test_agent(void)
 {
     struct dataset ds = example_dataset();
@@ -352,6 +369,7 @@ int main(void)
 {
     test_passcode();
     test_dataset();
+    test_dataset_version();
     test_agent();
     test_agent_as_proxy();
     test_agent_describe();

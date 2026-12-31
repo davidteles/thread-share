@@ -55,15 +55,17 @@ public enum Sharing {
 
     /// Makes a code and reports every change until it has been used, expires, or the caller stops listening.
     /// The usual port gives way to a free one when it's taken; any other port is used or refused.
+    /// `renew` hands the network out with a new version, which then spreads to all of its devices.
     public static func start(
-        _ details: NetworkDetails, seconds: UInt32 = 0, port: UInt16 = usualPort, announce: Bool = true,
-        log: SessionLog = SessionLog()
+        _ details: NetworkDetails, seconds: UInt32 = 0, port: UInt16 = usualPort, renew: Bool = false,
+        announce: Bool = true, log: SessionLog = SessionLog()
     ) throws -> AsyncStream<SharingProgress> {
         var dataset = try NetworkDetails.read(details.hex)
         var options = share_options()
         options.seconds = seconds
         options.port = port == usualPort ? 0 : port
         options.hidden = !announce
+        options.renew = renew
         // The engine holds on to the log for as long as the C code can call this.
         options.log_context = Unmanaged.passUnretained(log).toOpaque()
         options.log = { context, line in

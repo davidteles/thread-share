@@ -42,7 +42,7 @@ enum Screenshots {
             ("code", .init(width: 420, height: 560), AnyView(CodeView(name: "ESP-BR-4760", progress: waiting))),
             ("done", .init(width: 420, height: 560), AnyView(CodeView(name: "ESP-BR-4760", progress: done))),
             ("details", .init(width: 400, height: 460), AnyView(AddDetailsSheet(row: nil))),
-            ("settings", .init(width: 420, height: 170), AnyView(SettingsView())),
+            ("settings", .init(width: 420, height: 270), AnyView(SettingsView())),
         ]
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             for (name, size, view) in screens {
@@ -175,7 +175,8 @@ final class AppModel {
             let details = try demo ? Demo.details : vault.details(for: row.id)
             let routers = finder.networks.map { $0.routers.map { $0.vendor ?? "?" }.sorted().joined(separator: "+") }
             log.add("sharing; border routers nearby, by network: \(routers.joined(separator: " | "))")
-            let stream = try Sharing.start(details, port: SettingsView.savedPort, announce: !demo, log: log)
+            let stream = try Sharing.start(
+                details, port: SettingsView.savedPort, renew: SettingsView.renews, announce: !demo, log: log)
             listening = Task {
                 for await progress in stream { sharing = (row.name, progress) }
             }

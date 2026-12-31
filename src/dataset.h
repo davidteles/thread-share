@@ -42,6 +42,12 @@ bool dataset_from_hex(struct dataset *ds, const char *hex, const char **error);
 size_t dataset_select(const struct dataset *ds, const uint8_t *wanted, size_t wanted_len, uint8_t *out,
                       size_t out_cap);
 
+/* The network's version, in seconds: the newest version of a network's details wins. */
+uint64_t dataset_version(const struct dataset *ds);
+
+/* Raises the version to a time, or by one second when it's already past that. */
+void dataset_renew(struct dataset *ds, uint64_t now);
+
 /* Copies the network name with anything that isn't printable replaced. */
 void dataset_name(const struct dataset *ds, char *out, size_t out_cap);
 int dataset_channel(const struct dataset *ds);

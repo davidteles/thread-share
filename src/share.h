@@ -24,6 +24,7 @@ struct share_options {
     uint16_t port;            /* 0 means SHARE_PORT, or any free one when that is taken */
     const char *service_name; /* name other devices see; NULL makes one from the network name */
     bool hidden;              /* don't announce on the network, for tests */
+    bool renew;               /* hand the network out with a new version, see dataset_renew() */
 
     /* Gets a line for everything that happens, for bug reports. Lines never contain the code, the
      * network's name or keys, or anybody's address. */

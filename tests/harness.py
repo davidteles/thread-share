@@ -40,7 +40,26 @@ class Share:
         self.process.communicate()
 
 
-def start(build: Path, *options: str, hidden: bool = True) -> Share:
+def free_port() -> int:
+    with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as probe:
+        probe.bind(("::", 0))
+        return probe.getsockname()[1]
+
+
+def start(build: Path, *options: str, hidden: bool = True, usual_port: bool = False) -> Share:
+    """Tests run side by side, so each one gets a port of its own unless it's about the usual port."""
+    if usual_port or "--port" in options:
+        return launch(build, *options, hidden=hidden)
+    for _ in range(4):
+        try:
+            return launch(build, *options, "--port", str(free_port()), hidden=hidden)
+        except AssertionError as error:  # another test was faster
+            if "that port is in use" not in str(error):
+                raise
+    return launch(build, *options, "--port", str(free_port()), hidden=hidden)
+
+
+def launch(build: Path, *options: str, hidden: bool) -> Share:
     command = [build / "thread-share", "--plain", *options, *(["--hidden"] if hidden else [])]
     process = subprocess.Popen(
         command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True

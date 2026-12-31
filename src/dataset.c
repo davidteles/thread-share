@@ -130,6 +130,32 @@ size_t dataset_select(const struct dataset *ds, const uint8_t *wanted, size_t wa
     return used;
 }
 
+/* The active timestamp: 48 bits of seconds, then 16 bits that nobody needs here. */
+uint64_t dataset_version(const struct dataset *ds)
+{
+    size_t n = 0;
+    const uint8_t *value = tlv_find(ds->bytes, ds->len, TLV_ACTIVE_TIMESTAMP, &n);
+    uint64_t seconds = 0;
+    for (size_t i = 0; value != NULL && n == 8 && i < 6; i++) {
+        seconds = seconds << 8 | value[i];
+    }
+    return seconds;
+}
+
+void dataset_renew(struct dataset *ds, uint64_t now)
+{
+    size_t n = 0;
+    const uint8_t *value = tlv_find(ds->bytes, ds->len, TLV_ACTIVE_TIMESTAMP, &n);
+    uint64_t old = dataset_version(ds), seconds = now > old ? now : old + 1;
+    if (value == NULL || n != 8) {
+        return;
+    }
+    uint8_t *out = ds->bytes + (value - ds->bytes);
+    for (size_t i = 0; i < 8; i++) {
+        out[i] = i < 6 ? (uint8_t) (seconds >> (40 - 8 * i)) : 0;
+    }
+}
+
 void dataset_name(const struct dataset *ds, char *out, size_t out_cap)
 {
     size_t n = 0;
