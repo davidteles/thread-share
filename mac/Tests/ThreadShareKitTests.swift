@@ -119,6 +119,22 @@ private func fetch(port: UInt16, code: String) async throws -> Int32 {
     }
 }
 
+/// SmartThings only finds the code under the name of the border router that the person chose.
+@Test(.timeLimit(.minutes(1))) func announcesTheCodeAsTheBorderRouter() async throws {
+    let router = "Test Router \(UUID().uuidString.prefix(8))"
+    let (names, continuation) = AsyncStream.makeStream(of: String.self)
+    let browser = NWBrowser(for: .bonjour(type: "_meshcop-e._udp", domain: nil), using: .udp)
+    browser.browseResultsChangedHandler = { results, _ in
+        for case .service(let name, _, _, _) in results.map(\.endpoint) { continuation.yield(name) }
+    }
+    browser.start(queue: .main)
+    defer { browser.cancel() }
+    let stream = try Sharing.start(NetworkDetails(hex: example), routerName: router)
+    let sharing = Task { for await _ in stream {} }
+    defer { sharing.cancel() }
+    #expect(await names.first { $0 == router } == router)
+}
+
 @Test func keepsTheNewestLogLines() {
     let log = SessionLog()
     for line in 1...6000 { log.add("line \(line).") }

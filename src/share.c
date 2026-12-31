@@ -232,7 +232,7 @@ struct share *share_start(const struct dataset *ds, const struct share_options *
     share->expires_at = now_ms() + (int64_t) seconds * 1000;
     note(share, "ready: %u seconds, port %u, IPv4 %s, IPv6 %s, announcement %s, network on channel %d with %zu bytes",
          seconds, share->udp.port, share->udp.fd4 >= 0 ? "yes" : "no", share->udp.fd6 >= 0 ? "yes" : "no",
-         options->hidden ? "off" : options->service_name != NULL ? "with its own name" : "on",
+         options->hidden ? "off" : options->service_name != NULL ? "as a border router" : "on",
          dataset_channel(&share->dataset), share->dataset.len);
     return share;
 }
