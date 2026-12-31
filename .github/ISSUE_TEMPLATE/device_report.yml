@@ -1,0 +1,44 @@
+name: Device report
+description: Tell others which border router joined, or didn't
+title: "Device: "
+body:
+  - type: input
+    id: device
+    attributes:
+      label: The border router that should join, and its app
+      placeholder: "Samsung soundbar, with SmartThings on an iPhone"
+    validations:
+      required: true
+  - type: input
+    id: network
+    attributes:
+      label: Who made the border router of the network it joined?
+      placeholder: "Apple"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did it join?
+      description: "Thread Share lists both border routers under the same name when they share one network."
+      options:
+        - "Yes, both are listed under the same name"
+        - "Its app said so, but it's still on its old network"
+        - "No"
+    validations:
+      required: true
+  - type: dropdown
+    id: renew
+    attributes:
+      label: Was "Give the network a new version" on?
+      options:
+        - "Off"
+        - "On"
+        - "I don't know"
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Thread Share and macOS or Linux versions
+      placeholder: "0.1.0, macOS 26.2"

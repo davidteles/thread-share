@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key><string>Thread Share</string>
+	<key>CFBundleExecutable</key><string>ThreadShareApp</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIdentifier</key><string>io.github.davidteles.thread-share</string>
+	<key>CFBundleName</key><string>Thread Share</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>VERSION</string>
+	<key>CFBundleVersion</key><string>VERSION</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>NSAppTransportSecurity</key>
+	<dict><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_meshcop._udp</string>
+		<string>_meshcop-e._udp</string>
+		<string>_home-assistant._tcp</string>
+	</array>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Thread Share looks for Thread networks at home and lets the device with your one-time code connect to this Mac.</string>
+</dict>
+</plist>
