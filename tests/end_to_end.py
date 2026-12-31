@@ -246,8 +246,8 @@ def test_a_device_that_goes_silent_does_not_block_the_next_one():
 
 
 def test_the_code_works_once_even_without_a_goodbye(tmp_path):
-    """SmartThings takes the network, says nothing more, and connects again three times. A real border router stays
-    silent then. SmartThings said that joining failed when it got the network four times."""
+    """SmartThings takes the network without a goodbye, and connects again when something is wrong. A real border
+    router doesn't answer then."""
     log = tmp_path / "log"
     share = start(BUILD, "--log", str(log))
     try:
@@ -259,6 +259,38 @@ def test_the_code_works_once_even_without_a_goodbye(tmp_path):
         assert share.finish(20) == (0, ["state=done"])
     finally:
         share.stop()
+
+
+def test_it_uses_the_name_of_a_border_router_of_the_network():
+    """With any other name, SmartThings takes the network but its border router stays where it is."""
+    from zeroconf import ServiceInfo, Zeroconf
+
+    name = f"Test Router {os.getpid()}"
+    routers = [
+        ServiceInfo(
+            "_meshcop._udp.local.",
+            f"{label}._meshcop._udp.local.",
+            addresses=[socket.inet_aton("127.0.0.1")],
+            port=9,
+            properties={"nn": "ESP-BR-4760", "xp": bytes.fromhex(network)},
+            server=f"test-router-{os.getpid()}.local.",
+        )
+        for label, network in [(f"Other {name}", "1111111111111111"), (name, "02784020fbd06377")]
+    ]
+    zeroconf = Zeroconf()
+    share = None
+    try:
+        for router in routers:
+            zeroconf.register_service(router)
+        share = start(BUILD, hidden=False)
+        kind = "_meshcop-e._udp.local."
+        info = wait_for(lambda: zeroconf.get_service_info(kind, f"{name}.{kind}", 500), 10, "the announcement")
+        assert info.port == share.port
+    finally:
+        if share:
+            share.stop()
+        zeroconf.unregister_all_services()
+        zeroconf.close()
 
 
 def test_the_reader_shows_a_network_without_its_keys():

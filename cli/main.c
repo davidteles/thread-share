@@ -10,6 +10,7 @@
 
 #include <mbedtls/platform_util.h>
 
+#include "../src/routers.h"
 #include "../src/share.h"
 #include "../third_party/qrcodegen/qrcodegen.h"
 
@@ -18,6 +19,7 @@
 #endif
 
 #define HEX_MAX 2048
+#define ROUTER_SEARCH_MS 3000
 
 static volatile sig_atomic_t stop_requested;
 
@@ -39,7 +41,8 @@ static void usage(FILE *out)
           "\n"
           "Options:\n"
           "  --seconds N   how long the code works, 30 to 600 (default 300)\n"
-          "  --name TEXT   the name other devices see. A real border router uses the one it already has\n"
+          "  --name TEXT   the name other devices see (default: a border router of this network). With\n"
+          "                another name, SmartThings takes the details but doesn't join\n"
           "  --port N      the UDP port (default 46500, or a free one when that is taken)\n"
           "  --renew       hand the network out with a new version (its active timestamp). Only for\n"
           "                border routers that take the details but don't join: the new version\n"
@@ -251,9 +254,18 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    char name[17];
+    char name[17], router[64];
     dataset_name(&dataset, name, sizeof(name));
     int channel = dataset_channel(&dataset);
+    if (!options.hidden && options.service_name == NULL) {
+        size_t len = 0;
+        const uint8_t *id = tlv_find(dataset.bytes, dataset.len, TLV_EXT_PAN_ID, &len);
+        if (id != NULL && len == 8 && routers_find(id, router, sizeof(router), ROUTER_SEARCH_MS)) {
+            options.service_name = router;
+        } else if (!plain) {
+            printf("No border router of \"%s\" is nearby, so SmartThings may not join. See --name.\n", name);
+        }
+    }
     struct share *share = share_start(&dataset, &options, &error);
     mbedtls_platform_zeroize(&dataset, sizeof(dataset));
     if (share == NULL) {

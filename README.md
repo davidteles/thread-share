@@ -19,7 +19,7 @@ _The networks and codes in these pictures are made up._
 
 No Thread radio, extra hardware or special Apple permission is needed. A Linux and macOS command line is included.
 
-> **Status: early.** It has been tested against OpenThread's official commissioner. SmartThings accepts the code and a Samsung soundbar takes the network's details, but it hasn't really joined yet.
+> **Status: early.** A Samsung soundbar joined an Apple Thread network with it, through SmartThings. It has also been tested against OpenThread's official commissioner. Other apps and border routers are untested: please [tell us](../../issues/new/choose) how it goes.
 
 ## How to use it
 
@@ -46,7 +46,7 @@ No Thread radio, extra hardware or special Apple permission is needed. A Linux a
 3. **Click Share.** The code works once, for five minutes.
 4. **In the other app**, choose to join an existing Thread network, then type or scan the code. In SmartThings, look in the hub's settings under **Manage Thread network → Unify Thread network**.
 
-   The app tells you when the other side has the network:
+   The app tells you when the other side has the network. SmartThings then takes about five minutes to move its border router:
 
    <p>
      <picture>
@@ -57,9 +57,9 @@ No Thread radio, extra hardware or special Apple permission is needed. A Linux a
 
 **Do you separate your networks (VLANs)?** The other border router itself connects to your Mac, not the phone with the app. Let it reach the Mac on **UDP port 46500** while it joins, and let mDNS through between the two networks. You can choose another port in the app under **Thread Share → Settings…**, or with `--port` on the command line.
 
-**Does the border router take the details but stay on its old network?** To see what it's doing, get a one-time code from *its* app and run `uv run tools/read_network.py`. It shows that router's network and whether a move is waiting, and changes nothing.
+**Did the other app say that it joined, but nothing happened?** A real move takes about five minutes, and SmartThings shows the time that's left. If the border router is still on its old network after that, get a one-time code from *its* app and run `uv run tools/read_network.py`. It shows that router's network and whether a move is waiting, and changes nothing.
 
-Some networks, such as Apple's, have version 0, and the router may prefer its own newer one. That's a guess so far, and it didn't help with a Samsung soundbar. **Thread Share → Settings… → Give the network a new version** (or `--renew`) hands the network out with today's date as its version. The name and keys stay the same, but the new version spreads to all devices of the network, and that can't be undone.
+**Should the network get a new version?** Every Thread network has a version number, and devices keep the newest one. Apple's networks can have version 0, so a border router with a newer network of its own might not switch. **Thread Share → Settings… → Give the network a new version** (or `--renew`) hands the network out with today's date as its version. It was on when a Samsung soundbar joined an Apple network, but we don't know whether it was needed. The name and keys stay the same, but the new version spreads to all devices of the network, and that can't be undone.
 
 ## Command line
 
@@ -93,7 +93,9 @@ There's no way to take the details back from a device that has them, except by c
 
 ## How it works
 
-Thread 1.4 has a standard way to do this, called *credential sharing*. A border router announces itself as `_meshcop-e._udp`, and the other device connects with a nine-digit code as the password (DTLS with EC J-PAKE). It then asks for the network's *active dataset*. Thread Share plays the border router's part in that conversation. None of it uses the radio, so a computer can do it.
+Thread 1.4 has a standard way to do this, called *credential sharing*. A border router announces itself as `_meshcop-e._udp`, under the name it already has on the home network, and the other device connects with a nine-digit code as the password (DTLS with EC J-PAKE). It then asks for the network's *active dataset*. Thread Share plays the border router's part in that conversation. None of it uses the radio, so a computer can do it.
+
+The name matters: when the code is announced under any other name, SmartThings takes the network's details, but its border router stays where it is.
 
 [docs/testing.md](docs/testing.md) describes the tests and the test tools.
 

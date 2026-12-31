@@ -368,8 +368,7 @@ static void read_datagrams(struct share *share)
             continue;
         }
         if (share->has_peer && !udp_same_peer(&from, &share->peer)) {
-            /* A border router's code works for one connection, and it doesn't answer any other. SmartThings
-             * always connects again, and says that joining failed if that works. */
+            /* A border router's code works for one connection, and it doesn't answer any other. */
             note(share, "%s, %zd bytes; no answer, one connection at a time",
                  udp_same_address(&from, &share->peer) ? "the same device tries again" : "another device tries", n);
             continue;

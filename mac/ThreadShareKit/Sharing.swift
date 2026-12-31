@@ -57,7 +57,8 @@ public enum Sharing {
     /// Makes a code and reports every change until it has been used, expires, or the caller stops listening.
     /// The usual port gives way to a free one when it's taken; any other port is used or refused.
     /// `routerName` is the name of a border router of this network, because a real one announces its code under the
-    /// name it already has. `renew` hands the network out with a new version, which then spreads to all its devices.
+    /// name it already has. With another name, SmartThings takes the network but doesn't join.
+    /// `renew` hands the network out with a new version, which then spreads to all of its devices.
     public static func start(
         _ details: NetworkDetails, routerName: String? = nil, seconds: UInt32 = 0, port: UInt16 = usualPort,
         renew: Bool = false, announce: Bool = true, log: SessionLog = SessionLog()

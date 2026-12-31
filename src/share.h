@@ -23,8 +23,8 @@ enum share_state {
 struct share_options {
     unsigned seconds;         /* how long the code works; 0 means the default */
     uint16_t port;            /* 0 means SHARE_PORT, or any free one when that is taken */
-    const char *service_name; /* the name of a border router of this network, as a real one would use;
-                               * NULL makes one from the network name */
+    const char *service_name; /* the name of a border router of this network. SmartThings takes the network but
+                               * doesn't join when the name is another one. NULL makes one from the network name */
     bool hidden;              /* don't announce on the network, for tests */
     bool renew;               /* hand the network out with a new version, see dataset_renew() */
 

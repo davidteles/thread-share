@@ -147,7 +147,7 @@ private func fetch(port: UInt16, code: String) async throws -> Int32 {
     #expect(states == [.waiting, .connected, .handedOver, .done])
 }
 
-/// A real border router announces its code under the name it already has.
+/// With any other name, SmartThings takes the network but its border router stays where it is.
 @Test(.timeLimit(.minutes(1))) func announcesTheCodeAsTheBorderRouter() async throws {
     let router = "Test Router \(UUID().uuidString.prefix(8))"
     let (names, continuation) = AsyncStream.makeStream(of: String.self)
