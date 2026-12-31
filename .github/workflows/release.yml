@@ -21,7 +21,9 @@ jobs:
           test "$GITHUB_REF_TYPE" = tag || { echo "Run this on a release tag, not a branch."; exit 1; }
           test "$GITHUB_REF_NAME" = "v$(cat VERSION)" || { echo "The tag is $GITHUB_REF_NAME, VERSION says $(cat VERSION)."; exit 1; }
       - name: Test
-        run: make -j4 test test-app
+        run: |
+          make -j4 test
+          make -j4 test-app
       - name: Build
         run: |
           make app
