@@ -18,6 +18,9 @@ static void DNSSD_API on_registered(DNSServiceRef service, DNSServiceFlags flags
 
 struct announce *announce_start(const char *name, uint16_t port)
 {
+#ifndef __APPLE__
+    setenv("AVAHI_COMPAT_NOWARN", "1", 0); /* else Avahi prints advice for programmers */
+#endif
     struct announce *announce = calloc(1, sizeof(*announce));
     if (announce != NULL && DNSServiceRegister(&announce->service, 0, 0, name, "_meshcop-e._udp", NULL, NULL,
                                                htons(port), 0, NULL, on_registered, announce) != 0) {

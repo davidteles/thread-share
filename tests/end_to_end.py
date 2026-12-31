@@ -16,6 +16,7 @@ import socket
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -39,6 +40,22 @@ def test_right_code_hands_over_exactly_the_same_network(share):
     assert re.fullmatch(r"\d{9}", share.code)
     assert fetch(BUILD, share) == EXAMPLE
     assert share.finish() == (0, ["state=connected", "state=done"])
+
+
+def test_every_step_is_shown_on_a_busy_computer():
+    """The other device can answer so fast that everything happens between two looks at the clock."""
+
+    def exchange(_) -> tuple[int, list[str]]:
+        share = start(BUILD)
+        try:
+            assert fetch(BUILD, share) == EXAMPLE
+            return share.finish()
+        finally:
+            share.stop()
+
+    with ThreadPoolExecutor(16) as pool:
+        for result in pool.map(exchange, range(200)):
+            assert result == (0, ["state=connected", "state=done"])
 
 
 def test_one_wrong_code_counts_once_and_the_right_one_still_works(share):

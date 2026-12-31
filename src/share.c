@@ -272,8 +272,10 @@ static void read_datagrams(struct share *share)
 {
     uint8_t datagram[DATAGRAM_MAX];
     struct udp_path from;
-    /* The limit keeps a flood of datagrams from blocking the clock. */
-    for (int i = 0; i < 32 && !share_is_over(share->state); i++) {
+    const enum share_state before = share->state;
+    /* Stops at every change, so that the caller sees each state, even when it's slow. The limit keeps a
+     * flood of datagrams from blocking the clock. */
+    for (int i = 0; i < 32 && share->state == before; i++) {
         ssize_t n = udp_receive(&share->udp, datagram, sizeof(datagram), &from);
         if (n < 0) {
             return;

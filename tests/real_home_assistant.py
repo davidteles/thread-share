@@ -68,7 +68,18 @@ async def set_up(session: aiohttp.ClientSession, client: str, password: str) -> 
         await ws.receive_json()
         await ws.send_json({"type": "auth", "access_token": token})
         assert (await ws.receive_json())["type"] == "auth_ok"
-        await ws.send_json({"id": 1, "type": "thread/add_dataset_tlv", "source": "test", "tlv": EXAMPLE})
+
+        # The login works before everything has started, so wait for Thread too.
+        async with asyncio.timeout(60):
+            state, question = "", 0
+            while state != "RUNNING":
+                await asyncio.sleep(0.2)
+                question += 1
+                await ws.send_json({"id": question, "type": "get_config"})
+                state = (await ws.receive_json())["result"]["state"]
+
+        question += 1
+        await ws.send_json({"id": question, "type": "thread/add_dataset_tlv", "source": "test", "tlv": EXAMPLE})
         answer = await ws.receive_json()
         assert answer["success"], answer
 
