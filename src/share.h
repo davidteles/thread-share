@@ -12,7 +12,8 @@
 enum share_state {
     SHARE_WAITING,     /* nobody has used the code yet */
     SHARE_CONNECTED,   /* the code was right and the session is open */
-    SHARE_DONE,        /* the network was handed over */
+    SHARE_HANDED_OVER, /* the device has the network, and the session is still open */
+    SHARE_DONE,        /* the network was handed over and the session is over */
     SHARE_INTERRUPTED, /* the device left without asking for the network */
     SHARE_EXPIRED,     /* nobody used the code in time */
     SHARE_LOCKED,      /* too many wrong codes */
@@ -22,7 +23,8 @@ enum share_state {
 struct share_options {
     unsigned seconds;         /* how long the code works; 0 means the default */
     uint16_t port;            /* 0 means SHARE_PORT, or any free one when that is taken */
-    const char *service_name; /* name other devices see; NULL makes one from the network name */
+    const char *service_name; /* the name of a border router of this network, as a real one would use;
+                               * NULL makes one from the network name */
     bool hidden;              /* don't announce on the network, for tests */
     bool renew;               /* hand the network out with a new version, see dataset_renew() */
 

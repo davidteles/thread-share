@@ -24,8 +24,9 @@
 #define DATAGRAM_MAX 1500
 #define DTLS_MTU 1200
 #define HANDSHAKE_MS 15000 /* a stuck device frees the line for the next one */
+#ifndef IDLE_MS            /* the tests don't wait that long */
 #define IDLE_MS 50000      /* same as OpenThread's border agent */
-#define LEFT_MS 10000      /* it has the network, and some devices leave without a goodbye */
+#endif
 
 struct share {
     enum share_state state;
@@ -242,7 +243,7 @@ struct share *share_start(const struct dataset *ds, const struct share_options *
          options->renew ? ", handed out with a new one" : "");
     note(share, "ready: %u seconds, port %u, IPv4 %s, IPv6 %s, announcement %s, network on channel %d with %zu bytes",
          seconds, share->udp.port, share->udp.fd4 >= 0 ? "yes" : "no", share->udp.fd6 >= 0 ? "yes" : "no",
-         options->hidden ? "off" : options->service_name != NULL ? "with its own name" : "on",
+         options->hidden ? "off" : options->service_name != NULL ? "as a border router" : "on",
          dataset_channel(&share->dataset), share->dataset.len);
     return share;
 }
@@ -252,7 +253,7 @@ void share_stop(struct share *share)
     if (share == NULL) {
         return;
     }
-    if (share->state == SHARE_CONNECTED) {
+    if (share->state == SHARE_CONNECTED || share->state == SHARE_HANDED_OVER) {
         mbedtls_ssl_close_notify(&share->ssl);
     }
     note(share, "stopped");
@@ -289,7 +290,7 @@ static void continue_session(struct share *share)
             return;
         }
         size_t len = agent_handle(&share->agent, request, (size_t) n, reply);
-        share->session_deadline = now_ms() + (share->agent.dataset_sent ? LEFT_MS : IDLE_MS);
+        share->session_deadline = now_ms() + IDLE_MS;
         char text[300];
         agent_describe(request, (size_t) n, text, sizeof(text));
         note(share, "device %u: asked  %s", share->devices, text);
@@ -305,6 +306,9 @@ static void continue_session(struct share *share)
         if (share->agent.finished) {
             end_session(share);
             return;
+        }
+        if (share->agent.dataset_sent) {
+            share->state = SHARE_HANDED_OVER;
         }
     }
 }
@@ -339,18 +343,6 @@ static void continue_handshake(struct share *share)
     }
 }
 
-/* Some devices start over without closing their connection, although they have the network. The same
- * device may do that until the session ends, and needs the code again. */
-static bool may_talk(const struct share *share, const struct udp_path *from, const uint8_t *datagram, size_t len)
-{
-    if (!share->agent.dataset_sent) {
-        return !share->has_peer || udp_same_peer(from, &share->peer);
-    }
-    bool client_hello =
-        len > 13 && datagram[0] == MBEDTLS_SSL_MSG_HANDSHAKE && datagram[13] == MBEDTLS_SSL_HS_CLIENT_HELLO;
-    return udp_same_peer(from, &share->peer) || (client_hello && udp_same_address(from, &share->peer));
-}
-
 static void continue_with_peer(struct share *share)
 {
     if (mbedtls_ssl_is_handshake_over(&share->ssl)) {
@@ -375,16 +367,12 @@ static void read_datagrams(struct share *share)
         if (n == 0) {
             continue;
         }
-        if (!may_talk(share, &from, datagram, (size_t) n)) {
-            note(share, "another device sent %zd bytes; one at a time", n);
-            continue;
-        }
         if (share->has_peer && !udp_same_peer(&from, &share->peer)) {
-            note(share, "device %u: starts over", share->devices);
-            if (listen_again(share) != 0) {
-                share->state = SHARE_FAILED;
-                return;
-            }
+            /* A border router's code works for one connection, and it doesn't answer any other. SmartThings
+             * always connects again, and says that joining failed if that works. */
+            note(share, "%s, %zd bytes; no answer, one connection at a time",
+                 udp_same_address(&from, &share->peer) ? "the same device tries again" : "another device tries", n);
+            continue;
         }
         if (!share->has_peer) {
             uint8_t id[18];
@@ -410,10 +398,9 @@ static void read_datagrams(struct share *share)
 
 static void check_clock(struct share *share)
 {
-    if (share->state == SHARE_CONNECTED) {
+    if (share->state == SHARE_CONNECTED || share->state == SHARE_HANDED_OVER) {
         if (now_ms() >= share->session_deadline) {
-            note(share, "device %u: %s", share->devices,
-                 share->agent.dataset_sent ? "has the network and went silent" : "silent for too long");
+            note(share, "device %u: silent for too long", share->devices);
             end_session(share);
         }
     } else if (now_ms() >= share->expires_at) {
@@ -458,7 +445,8 @@ enum share_state share_step(struct share *share, int wait_ms)
         check_clock(share);
     }
     if (share->state != before) {
-        static const char *const names[] = {"waiting", "connected", "done", "interrupted", "expired", "locked", "failed"};
+        static const char *const names[] = {"waiting",     "connected", "handed over", "done",
+                                            "interrupted", "expired",   "locked",      "failed"};
         note(share, "state: %s", names[share->state]);
     }
     return share->state;
@@ -466,7 +454,7 @@ enum share_state share_step(struct share *share, int wait_ms)
 
 bool share_is_over(enum share_state state)
 {
-    return state != SHARE_WAITING && state != SHARE_CONNECTED;
+    return state >= SHARE_DONE;
 }
 
 const char *share_code(const struct share *share)

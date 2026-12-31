@@ -4,13 +4,14 @@ import Foundation
 /// What to show while one code is active.
 public struct SharingProgress: Sendable, Equatable {
     public enum State: Sendable, Equatable {
-        case waiting, connected, done, interrupted, expired, locked, failed
+        case waiting, connected, handedOver, done, interrupted, expired, locked, failed
 
         init(_ state: share_state) {
             self =
                 switch state {
                 case SHARE_WAITING: .waiting
                 case SHARE_CONNECTED: .connected
+                case SHARE_HANDED_OVER: .handedOver
                 case SHARE_DONE: .done
                 case SHARE_INTERRUPTED: .interrupted
                 case SHARE_EXPIRED: .expired
@@ -55,10 +56,11 @@ public enum Sharing {
 
     /// Makes a code and reports every change until it has been used, expires, or the caller stops listening.
     /// The usual port gives way to a free one when it's taken; any other port is used or refused.
-    /// `renew` hands the network out with a new version, which then spreads to all of its devices.
+    /// `routerName` is the name of a border router of this network, because a real one announces its code under the
+    /// name it already has. `renew` hands the network out with a new version, which then spreads to all its devices.
     public static func start(
-        _ details: NetworkDetails, seconds: UInt32 = 0, port: UInt16 = usualPort, renew: Bool = false,
-        announce: Bool = true, log: SessionLog = SessionLog()
+        _ details: NetworkDetails, routerName: String? = nil, seconds: UInt32 = 0, port: UInt16 = usualPort,
+        renew: Bool = false, announce: Bool = true, log: SessionLog = SessionLog()
     ) throws -> AsyncStream<SharingProgress> {
         var dataset = try NetworkDetails.read(details.hex)
         var options = share_options()
@@ -66,6 +68,9 @@ public enum Sharing {
         options.port = port == usualPort ? 0 : port
         options.hidden = !announce
         options.renew = renew
+        let name = routerName.flatMap { strdup($0) }
+        defer { free(name) }
+        options.service_name = UnsafePointer(name)
         // The engine holds on to the log for as long as the C code can call this.
         options.log_context = Unmanaged.passUnretained(log).toOpaque()
         options.log = { context, line in

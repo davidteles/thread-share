@@ -15,7 +15,8 @@ GitHub runs all of them on every pull request.
 
 ## Tools
 
-- **`build/thread-fetch`** plays the receiving side: `echo CODE | build/thread-fetch ADDRESS PORT`. It hides the keys unless you add `--reveal`.
+- **`build/thread-fetch`** plays the receiving side: `echo CODE | build/thread-fetch ADDRESS PORT`. It hides the keys unless you add `--reveal`. With `--only-read --no-goodbye` it behaves like SmartThings.
+- **`uv run tools/read_network.py`** reads the network of a real border router with a one-time code from its own app, and any change that is waiting. It changes nothing and never shows the keys.
 - **`tests/fake_home_assistant.py [allow|deny|not-admin|empty]`** is the stand-in for Home Assistant.
 - **`ThreadShareApp --demo`** opens the app with made-up networks.
 - **`ThreadShareApp --screenshots FOLDER`** draws the app's screens for the README, with made-up networks. They're in `docs/screens`.

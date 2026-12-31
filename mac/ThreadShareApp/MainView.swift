@@ -162,7 +162,7 @@ struct AddDetailsSheet: View {
             }
             .formStyle(.grouped)
             HStack {
-                Label("Kept in this Mac's Keychain", systemImage: "lock.fill")
+                Label("Kept on this Mac, encrypted", systemImage: "lock.fill")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Spacer()

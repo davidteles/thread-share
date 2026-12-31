@@ -168,15 +168,16 @@ final class AppModel {
         }
     }
 
-    /// Opens one code at a time. Clicks pile up while macOS asks for the Keychain password.
+    /// Opens one code at a time, however often somebody clicks.
     func share(_ row: Row) {
         guard listening == nil else { return }
         attempt {
-            let details = try demo ? Demo.details : vault.detailsMadeOurs(for: row.id)
+            let details = try demo ? Demo.details : vault.details(for: row.id)
             let routers = finder.networks.map { $0.routers.map { $0.vendor ?? "?" }.sorted().joined(separator: "+") }
             log.add("sharing; border routers nearby, by network: \(routers.joined(separator: " | "))")
             let stream = try Sharing.start(
-                details, port: SettingsView.savedPort, renew: SettingsView.renews, announce: !demo, log: log)
+                details, routerName: row.routers.first?.name, port: SettingsView.savedPort,
+                renew: SettingsView.renews, announce: !demo, log: log)
             listening = Task {
                 for await progress in stream { sharing = (row.name, progress) }
             }

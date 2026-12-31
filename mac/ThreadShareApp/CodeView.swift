@@ -34,7 +34,7 @@ struct CodeView: View {
                 Spacer()
             }
             Spacer(minLength: 0)
-            if isOver && progress.state != .done {
+            if isOver && !isShared {
                 Button("Save Log…") { model.saveLog() }.buttonStyle(.link)
             }
             Button(isOver ? "Done" : "Stop") { model.stopSharing() }
@@ -46,6 +46,7 @@ struct CodeView: View {
     }
 
     private var isOver: Bool { progress.state != .waiting && progress.state != .connected }
+    private var isShared: Bool { progress.state == .handedOver || progress.state == .done }
 
     private var hint: String {
         progress.secondsLeft > 260
@@ -63,10 +64,14 @@ struct CodeView: View {
         case .connected:
             ProgressView().controlSize(.large)
             Text("Connected. Handing over the network…")
+        case .handedOver:
+            Outcome(
+                symbol: "checkmark.circle.fill", color: .green, title: "Network shared",
+                text: "The other app has what it needs. Leave this open until it says that it has joined.")
         case .done:
             Outcome(
                 symbol: "checkmark.circle.fill", color: .green, title: "Network shared",
-                text: "The other app has what it needs to join. The code no longer works.")
+                text: "The other app has what it needs to join. Its border router can take a few minutes to move.")
         case .interrupted:
             Outcome(
                 symbol: "exclamationmark.circle.fill", color: .orange, title: "Not finished",

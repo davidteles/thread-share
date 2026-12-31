@@ -28,6 +28,9 @@ class Share:
     def port(self) -> int:
         return int(self.values["port"])
 
+    def next_line(self) -> str:
+        return self.process.stdout.readline().strip()
+
     def finish(self, timeout: float = 15) -> tuple[int, list[str]]:
         """Waits for the program to end. Returns its exit code and the last lines it printed."""
         out, err = self.process.communicate(timeout=timeout)
@@ -76,10 +79,13 @@ def launch(build: Path, *options: str, hidden: bool) -> Share:
     return share
 
 
-def fetch(build: Path, share: Share, code: str | None = None, address: str = "127.0.0.1") -> str | None:
+def fetch(
+    build: Path, share: Share, code: str | None = None, address: str = "127.0.0.1", like_smartthings: bool = False
+) -> str | None:
     """Uses a code. Returns the network details as hex, or None when refused."""
+    options = ["--only-read", "--no-goodbye"] if like_smartthings else []
     result = subprocess.run(
-        [build / "thread-fetch", address, str(share.port), "--reveal"],
+        [build / "thread-fetch", address, str(share.port), "--reveal", *options],
         input=(code or share.code) + "\n",
         capture_output=True,
         text=True,

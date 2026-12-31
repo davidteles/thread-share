@@ -57,7 +57,9 @@ No Thread radio, extra hardware or special Apple permission is needed. A Linux a
 
 **Do you separate your networks (VLANs)?** The other border router itself connects to your Mac, not the phone with the app. Let it reach the Mac on **UDP port 46500** while it joins, and let mDNS through between the two networks. You can choose another port in the app under **Thread Share → Settings…**, or with `--port` on the command line.
 
-**Does the border router take the details but stay on its old network?** Some networks, such as Apple's, have version 0, and the router may prefer its own newer one. That's a guess so far. **Thread Share → Settings… → Give the network a new version** (or `--renew`) hands the network out with today's date as its version. The name and keys stay the same, but the new version spreads to all devices of the network, and that can't be undone.
+**Does the border router take the details but stay on its old network?** To see what it's doing, get a one-time code from *its* app and run `uv run tools/read_network.py`. It shows that router's network and whether a move is waiting, and changes nothing.
+
+Some networks, such as Apple's, have version 0, and the router may prefer its own newer one. That's a guess so far, and it didn't help with a Samsung soundbar. **Thread Share → Settings… → Give the network a new version** (or `--renew`) hands the network out with today's date as its version. The name and keys stay the same, but the new version spreads to all devices of the network, and that can't be undone.
 
 ## Command line
 
@@ -82,7 +84,7 @@ The log shows each step of the exchange with the other device, and the makers of
 
 The details of a Thread network work like a Wi-Fi password: whoever has them can join.
 
-- **They stay on your Mac**, in the Keychain. They go only to the device that proves it has the code, over an encrypted connection.
+- **They stay on your Mac**, encrypted so that only this Mac can open them. Other programs that you run could still read them, as with most of your files. They go only to the device that proves it has the code, over an encrypted connection.
 - **The code works once.** It stops after one device, after five minutes, or after ten wrong tries.
 - **Home Assistant:** the app never sees your password, and it signs itself out as soon as it has the networks.
 - **Your network isn't changed.** The app only hands out its details. It refuses requests to change them.

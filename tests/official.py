@@ -64,7 +64,7 @@ def test_openthreads_commissioner_gets_the_network(tmp_path):
         assert '"NetworkName": "ESP-BR-4760"' in output, output
         assert '"ExtendedPanId": "02784020fbd06377"' in output, output
         assert '"NetworkMasterKey": "c3d8c8cf8a427b13facf757d2bab1249"' in output, output
-        assert share.finish() == (0, ["state=connected", "state=done"])
+        assert share.finish() == (0, ["state=connected", "state=handed_over", "state=done"])
     finally:
         share.stop()
 

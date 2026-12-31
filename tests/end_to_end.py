@@ -39,7 +39,7 @@ def test_right_code_hands_over_exactly_the_same_network(share):
     assert share.values["channel"] == "14"
     assert re.fullmatch(r"\d{9}", share.code)
     assert fetch(BUILD, share) == EXAMPLE
-    assert share.finish() == (0, ["state=connected", "state=done"])
+    assert share.finish() == (0, ["state=connected", "state=handed_over", "state=done"])
 
 
 def test_every_step_is_shown_on_a_busy_computer():
@@ -55,7 +55,7 @@ def test_every_step_is_shown_on_a_busy_computer():
 
     with ThreadPoolExecutor(16) as pool:
         for result in pool.map(exchange, range(200)):
-            assert result == (0, ["state=connected", "state=done"])
+            assert result == (0, ["state=connected", "state=handed_over", "state=done"])
 
 
 def test_a_computer_that_freezes_for_a_moment_does_not_break_it():
@@ -113,7 +113,7 @@ def test_a_log_that_cannot_be_written_is_reported(tmp_path):
 def test_one_wrong_code_counts_once_and_the_right_one_still_works(share):
     assert fetch(BUILD, share, wrong_code(share.code)) is None
     assert fetch(BUILD, share) == EXAMPLE
-    assert share.finish() == (0, ["wrong_codes=1", "state=connected", "state=done"])
+    assert share.finish() == (0, ["wrong_codes=1", "state=connected", "state=handed_over", "state=done"])
 
 
 def test_ten_wrong_codes_cancel_it(share):
@@ -170,7 +170,7 @@ def test_noise_on_the_port_changes_nothing(share):
             header = b"\x16\xfe\xfd" + bytes(8) + b"\x00\x40"
             noise.sendto(header + b"\x01" + rng.randbytes(63), ("127.0.0.1", share.port))
     assert fetch(BUILD, share) == EXAMPLE
-    assert share.finish() == (0, ["state=connected", "state=done"])
+    assert share.finish() == (0, ["state=connected", "state=handed_over", "state=done"])
 
 
 def relay(share, drop):
@@ -245,35 +245,59 @@ def test_a_device_that_goes_silent_does_not_block_the_next_one():
         share.stop()
 
 
-def test_it_is_done_soon_when_the_other_side_leaves_without_a_goodbye():
-    """SmartThings asks for what it needs and then says nothing more."""
-    share = start(BUILD)
+def test_the_code_works_once_even_without_a_goodbye(tmp_path):
+    """SmartThings takes the network, says nothing more, and connects again three times. A real border router stays
+    silent then. SmartThings said that joining failed when it got the network four times."""
+    log = tmp_path / "log"
+    share = start(BUILD, "--log", str(log))
     try:
-        answers = iter([False] * 10 + [True] * 1000)  # the tenth datagram carries the network
-        port, stop = relay(share, lambda: next(answers))
-        share.values["port"] = str(port)
-        assert fetch(BUILD, share) == EXAMPLE
-        stop()
-        assert share.finish(20)[0] == 0
+        assert fetch(BUILD, share, like_smartthings=True) == EXAMPLE
+        assert [share.next_line(), share.next_line()] == ["state=connected", "state=handed_over"]
+        assert fetch(BUILD, share, like_smartthings=True) is None
+        assert "the same device tries again" in log.read_text()
+        assert share.process.poll() is None, "a real border router keeps the session open for a while"
+        assert share.finish(20) == (0, ["state=done"])
     finally:
         share.stop()
 
 
-def test_the_same_device_may_connect_again_if_it_left_without_a_goodbye():
-    """SmartThings connects up to four times and never closes a connection."""
-    share = start(BUILD)
+def test_the_reader_shows_a_network_without_its_keys():
+    name = f"Thread Share reader test {os.getpid()}"
+    share = start(BUILD, "--name", name, hidden=False)
     try:
-        answers = iter([False] * 10 + [True] * 1000)
-        port, stop = relay(share, lambda: next(answers))
-        real, share.values["port"] = share.values["port"], str(port)
-        assert fetch(BUILD, share) == EXAMPLE
-        stop()
-        share.values["port"] = real
-        assert fetch(BUILD, share, wrong_code(share.code)) is None
-        assert fetch(BUILD, share) == EXAMPLE
+        result = subprocess.run(
+            [sys.executable, "tools/read_network.py", name],
+            input=share.code,
+            env={**os.environ, "BUILD": str(BUILD)},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert result.returncode == 0, result.stderr
+        for text in ["ESP-BR-4760", "02784020fbd06377", "Channel   14", "11-26", "Version   1", "No change is waiting"]:
+            assert text in result.stdout
+        assert "c3d8c8cf" not in result.stdout and "8001219c" not in result.stdout
         assert share.finish()[0] == 0
     finally:
         share.stop()
+
+
+def test_the_reader_explains_a_change_that_is_waiting():
+    sys.path.insert(0, "tools")
+    from read_network import describe
+
+    text = describe(
+        {
+            2: bytes.fromhex("02784020fbd06377"),
+            3: b"ESP-BR-4760",
+            0: bytes.fromhex("000019"),
+            14: (1793095767 << 16).to_bytes(8),
+            52: (200_500).to_bytes(4),
+            53: bytes.fromhex("0004001fffc0"),
+        }
+    )
+    assert "Channel   25" in text and "channels 11-25" in text
+    assert "2026-10-27" in text and "in 3 min 20 s" in text
 
 
 def test_the_code_is_announced_only_while_it_works():

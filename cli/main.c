@@ -39,7 +39,7 @@ static void usage(FILE *out)
           "\n"
           "Options:\n"
           "  --seconds N   how long the code works, 30 to 600 (default 300)\n"
-          "  --name TEXT   the name other devices see\n"
+          "  --name TEXT   the name other devices see. A real border router uses the one it already has\n"
           "  --port N      the UDP port (default 46500, or a free one when that is taken)\n"
           "  --renew       hand the network out with a new version (its active timestamp). Only for\n"
           "                border routers that take the details but don't join: the new version\n"
@@ -118,6 +118,7 @@ static bool parse_number(const char *text, long min, long max, long *value)
 static const char *result_text(enum share_state state)
 {
     switch (state) {
+    case SHARE_HANDED_OVER:
     case SHARE_DONE:
         return "Done: the network was handed over. The code no longer works.";
     case SHARE_INTERRUPTED:
@@ -133,8 +134,8 @@ static const char *result_text(enum share_state state)
     }
 }
 
-static const char *const state_names[] = {"waiting", "connected", "done", "interrupted", "expired", "locked",
-                                          "failed"};
+static const char *const state_names[] = {"waiting",     "connected", "handed_over", "done",
+                                          "interrupted", "expired",   "locked",      "failed"};
 
 static enum share_state run(struct share *share, bool plain)
 {
@@ -156,6 +157,9 @@ static enum share_state run(struct share *share, bool plain)
         }
         if (next != state && next == SHARE_CONNECTED && !plain) {
             printf("\r\033[KConnected. Handing over the network...\n");
+        }
+        if (next != state && next == SHARE_HANDED_OVER && !plain) {
+            printf("The other device has the network. Leave this open until it says that it has joined.\n");
         }
         unsigned left = share_seconds_left(share);
         if (terminal && next == SHARE_WAITING && left != shown) {
@@ -272,5 +276,5 @@ int main(int argc, char **argv)
     if (!plain) {
         printf("\r\033[K%s\n", result_text(state));
     }
-    return state == SHARE_DONE ? 0 : stop_requested ? 130 : 3;
+    return state == SHARE_DONE || state == SHARE_HANDED_OVER ? 0 : stop_requested ? 130 : 3;
 }

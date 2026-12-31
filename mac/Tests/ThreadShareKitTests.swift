@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Network
 import Testing
@@ -56,20 +57,63 @@ private func announcement(_ name: String?, _ id: [UInt8]?, vendor: String = "App
     #expect(networks.map(\.id) == ["4142434445464748"])
 }
 
+private func testVault() -> Vault { Vault(name: "io.github.davidteles.thread-share.tests.\(UUID())") }
+
 @Test func remembersAndForgetsDetails() throws {
-    let vault = Vault(service: "io.github.davidteles.thread-share.tests.\(UUID())")
+    let vault = testVault()
     let details = try NetworkDetails(hex: example)
-    defer { try? vault.forget(details.id) }
+    defer { try? FileManager.default.removeItem(at: vault.folder) }
     #expect(vault.list().isEmpty)
     try vault.save(details)
     try vault.save(details)  // replaces, no error
     #expect(vault.list() == [details.id: "ESP-BR-4760"])
-    #expect(try vault.detailsMadeOurs(for: details.id) == details)
-    #expect(vault.list() == [details.id: "ESP-BR-4760"])
     #expect(try vault.details(for: details.id) == details)
     try vault.forget(details.id)
     #expect(vault.list().isEmpty)
-    #expect(throws: Vault.Failure.self) { try vault.details(for: details.id) }
+    #expect(throws: Keychain.Failure.self) { try vault.details(for: details.id) }
+}
+
+@Test func remembersInTheKeychainWithoutASecureEnclave() throws {
+    let keychain = testVault().keychain
+    let details = try NetworkDetails(hex: example)
+    defer { try? keychain.forget(details.id) }
+    try keychain.save(details)
+    try keychain.save(details)
+    #expect(keychain.list() == [details.id: "ESP-BR-4760"])
+    #expect(try keychain.details(for: details.id) == details)
+    try keychain.forget(details.id)
+    #expect(keychain.list().isEmpty)
+}
+
+@Test(.enabled(if: SecureEnclave.isAvailable)) func takesDetailsOutOfTheKeychain() throws {
+    let vault = testVault()
+    let details = try NetworkDetails(hex: example)
+    defer { try? FileManager.default.removeItem(at: vault.folder) }
+    try vault.keychain.save(details)
+    #expect(vault.list() == [details.id: "ESP-BR-4760"])
+    #expect(try vault.details(for: details.id) == details)
+    #expect(vault.keychain.list().isEmpty)
+    #expect(vault.list() == [details.id: "ESP-BR-4760"])
+    #expect(try vault.details(for: details.id) == details)
+}
+
+@Test(.enabled(if: SecureEnclave.isAvailable)) func keepsDetailsUnreadableForOthers() throws {
+    let vault = testVault()
+    let details = try NetworkDetails(hex: example)
+    defer { try? FileManager.default.removeItem(at: vault.folder) }
+    try vault.save(details)
+    let file = vault.folder.appending(path: "\(details.id).json")
+    let text = try String(contentsOf: file, encoding: .utf8)
+    let inBase64 = String(Data(details.hex.utf8).base64EncodedString().prefix(40))
+    for secret in ["c3d8c8cf", inBase64] { #expect(!text.contains(secret)) }
+    let permissions = try FileManager.default.attributesOfItem(atPath: vault.folder.path)[.posixPermissions] as? Int
+    #expect(permissions == 0o700)
+    // From another Mac, or damaged: the key in the file means nothing to this Secure Enclave.
+    var saved = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: String])
+    saved["key"] = Data(repeating: 7, count: 280).base64EncodedString()
+    try JSONSerialization.data(withJSONObject: saved).write(to: file)
+    #expect(vault.list() == [details.id: "ESP-BR-4760"])
+    #expect(throws: Vault.Unreadable.self) { try vault.details(for: details.id) }
 }
 
 /// Uses a code with the test receiver that the Makefile builds.
@@ -100,8 +144,23 @@ private func fetch(port: UInt16, code: String) async throws -> Int32 {
         }
         if states.last != progress.state { states.append(progress.state) }
     }
-    #expect(states.first == .waiting)
-    #expect(states.last == .done)
+    #expect(states == [.waiting, .connected, .handedOver, .done])
+}
+
+/// A real border router announces its code under the name it already has.
+@Test(.timeLimit(.minutes(1))) func announcesTheCodeAsTheBorderRouter() async throws {
+    let router = "Test Router \(UUID().uuidString.prefix(8))"
+    let (names, continuation) = AsyncStream.makeStream(of: String.self)
+    let browser = NWBrowser(for: .bonjour(type: "_meshcop-e._udp", domain: nil), using: .udp)
+    browser.browseResultsChangedHandler = { results, _ in
+        for case .service(let name, _, _, _) in results.map(\.endpoint) { continuation.yield(name) }
+    }
+    browser.start(queue: .main)
+    defer { browser.cancel() }
+    let stream = try Sharing.start(NetworkDetails(hex: example), routerName: router)
+    let sharing = Task { for await _ in stream {} }
+    defer { sharing.cancel() }
+    #expect(await names.first { $0 == router } == router)
 }
 
 @Test(.timeLimit(.minutes(1))) func logsWithoutSecrets() async throws {
@@ -122,7 +181,7 @@ private func fetch(port: UInt16, code: String) async throws -> Int32 {
     }
 }
 
-/// A second click can arrive while macOS asks for the Keychain password. It must not open a second code.
+/// A second click must not open a second code.
 @MainActor @Test(.timeLimit(.minutes(1))) func clickingShareTwiceOpensOneCode() async throws {
     let model = AppModel(demo: true)
     let row = try #require(model.rows.first { $0.isRemembered })
