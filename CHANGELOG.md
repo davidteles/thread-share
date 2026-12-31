@@ -11,6 +11,7 @@ First version: add another border router to the Thread network you already have,
 - **What works so far:** a Samsung soundbar joined an Apple network through SmartThings. Other border routers and apps are untested.
 - **Safe by design:** the code works for one device, for five minutes or ten wrong tries. The network's details stay on your Mac, encrypted.
 - **Log for bug reports**, without the code, network names, keys or addresses.
+- **Known issue:** after the soundbar joined, the network split into two parts for ten minutes, and some devices couldn't be reached. The parts merged by themselves. We don't know why yet.
 - **Limits:** the download is for Macs with Apple silicon. It isn't notarized by Apple, so macOS blocks it until you choose **Open Anyway**.
 - **Tests:** 380 checks of the engine, 52 end-to-end tests, 22 tests of the app, OpenThread's own commissioner, and a login to a real Home Assistant, all with a published example network. Used once in a real home.
 

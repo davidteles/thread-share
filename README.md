@@ -111,6 +111,7 @@ The name matters: when the code is announced under any other name, SmartThings t
 ## Good to know
 
 - Apple's Home app can't show such a code, and Apple's own function for it is closed to other apps. That's why the details have to come from somewhere else once.
+- **The first minutes can be bumpy.** Eight minutes after the soundbar joined, the network split into two parts, and some devices couldn't be reached. The parts merged by themselves ten minutes later. Pick a time when you don't depend on the devices in this network.
 - A second border router helps only if both really share one network. Check afterwards that the list in Thread Share shows both under the same name.
 
 ## Credits
