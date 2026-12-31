@@ -1,0 +1,58 @@
+name: Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install mDNS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libavahi-compat-libdnssd-dev avahi-daemon
+          sudo systemctl start avahi-daemon
+      - name: Check the Python code
+        run: |
+          uvx ruff@0.15 check
+          uvx ruff@0.15 format --check
+      - name: Test
+        run: make -j4 test
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/ot-commissioner/commissioner-cli
+            build/ot-commissioner/.commit
+          key: commissioner-${{ runner.os }}-${{ hashFiles('scripts/get-commissioner.sh') }}
+      - name: Test with OpenThread's own commissioner
+        run: make -j4 official
+
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Check the Swift code
+        run: swift format lint --strict --recursive Package.swift mac scripts
+      - name: Test the engine
+        run: make -j4 test
+      - name: Test the app
+        run: make -j4 test-app
+      - name: Test the login with a real Home Assistant
+        run: uv run tests/real_home_assistant.py
+      - name: Build the app
+        run: make app

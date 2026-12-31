@@ -1,0 +1,71 @@
+# Thread Share
+
+Add another border router to the Thread network you already have, even when your app doesn't offer it.
+
+Thread Share runs on your Mac. It finds the Thread networks at home and shows a **one-time code** and a **QR code** for one of them. Type or scan the code in the other app, and its border router joins your network instead of making a second one.
+
+<p>
+  <img src="docs/networks.png" width="300" alt="The Thread networks at home, each with a button to share it">
+  <img src="docs/code.png" width="300" alt="A QR code and the nine-digit code, with the time left">
+</p>
+
+No Thread radio, extra hardware or special Apple permission is needed. A Linux and macOS command line is included.
+
+> **Status: early.** It has been tested against OpenThread's official commissioner. No commercial app has been tried yet.
+
+## How to use it
+
+1. **Build and open the app** (no download yet):
+
+   ```sh
+   make app
+   open "build/Thread Share.app"
+   ```
+
+   You need a Mac with macOS 14 or later and Xcode 26 or later. When macOS asks, allow the app to find devices on your local network.
+
+2. **Choose your network** and click **Add Details…**. Get its details in one of two ways:
+   - **From Home Assistant.** Your browser opens, you log in as an administrator, and the app reads the networks. Home Assistant needs to know your network first. For a network made by an Apple or Google hub, open the Home Assistant app on your phone, go to **Settings → Connectivity → Thread**, and select **Send credentials to Home Assistant**.
+   - **Paste them**, if you have your own OpenThread border router. `ot-ctl dataset active -x` shows the line.
+3. **Click Share.** The code works once, for five minutes.
+4. **In the other app**, choose to join an existing Thread network, then type or scan the code. In SmartThings, look in the hub's settings under **Manage Thread network → Unify Thread network**.
+
+Both devices must be on the same home network.
+
+## Command line
+
+```sh
+make
+./build/thread-share            # asks for the network's details, hidden while you type
+./build/thread-share --help
+```
+
+It also reads the details from a pipe, so they don't end up in your shell history. On Linux, install `libavahi-compat-libdnssd-dev` first.
+
+## Is it safe?
+
+The details of a Thread network work like a Wi-Fi password: whoever has them can join.
+
+- **They stay on your Mac**, in the Keychain. They go only to the device that proves it has the code, over an encrypted connection.
+- **The code works once.** It stops after one device, after five minutes, or after ten wrong tries.
+- **Home Assistant:** the app never sees your password, and it signs itself out as soon as it has the networks.
+- **Your network isn't changed.** The app only hands out its details. It refuses requests to change them.
+
+There's no way to take the details back from a device that has them, except by changing the network's key.
+
+## How it works
+
+Thread 1.4 has a standard way to do this, called *credential sharing*. A border router announces itself as `_meshcop-e._udp`, and the other device connects with a nine-digit code as the password (DTLS with EC J-PAKE). It then asks for the network's *active dataset*. Thread Share plays the border router's part in that conversation. None of it uses the radio, so a computer can do it.
+
+[docs/testing.md](docs/testing.md) describes the tests and the test tools.
+
+## Good to know
+
+- Apple's Home app can't show such a code, and Apple's own function for it is closed to other apps. That's why the details have to come from somewhere else once.
+- A second border router helps only if both really share one network. Check afterwards that the list in Thread Share shows both under the same name.
+
+## Credits
+
+[OpenThread](https://github.com/openthread/openthread) for the reference behavior, [ot-commissioner](https://github.com/openthread/ot-commissioner) for testing, [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) (Apache 2.0) for encryption, and Project Nayuki's [QR Code generator](https://github.com/nayuki/QR-Code-generator) (MIT) for the QR codes.
+
+Licensed under [Apache 2.0](LICENSE). Not affiliated with the Thread Group, Apple, Samsung or Home Assistant.
