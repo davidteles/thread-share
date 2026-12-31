@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds OpenThread's own commissioner at a pinned commit, to test thread-share against code we didn't write.
-# Needs git and uv (which brings CMake). Takes a minute or two the first time.
+# Needs git and uv (which brings CMake), and on Linux libreadline-dev. Takes a minute or two the first time.
 set -eu
 commit=41527be8ce2c4e3204fac517004d1878da39e1bf
 
