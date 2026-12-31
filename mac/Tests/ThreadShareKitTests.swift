@@ -64,6 +64,8 @@ private func announcement(_ name: String?, _ id: [UInt8]?, vendor: String = "App
     try vault.save(details)
     try vault.save(details)  // replaces, no error
     #expect(vault.list() == [details.id: "ESP-BR-4760"])
+    #expect(try vault.detailsMadeOurs(for: details.id) == details)
+    #expect(vault.list() == [details.id: "ESP-BR-4760"])
     #expect(try vault.details(for: details.id) == details)
     try vault.forget(details.id)
     #expect(vault.list().isEmpty)

@@ -37,6 +37,14 @@ public struct Vault: Sendable {
         return try NetworkDetails(hex: String(decoding: data, as: UTF8.self))
     }
 
+    /// Like `details(for:)`, and saves them again. macOS asks for the password twice when another version of the app
+    /// saved them. The new copy belongs to this version, so it doesn't ask again, even after a plain "Allow".
+    public func detailsMadeOurs(for id: String) throws -> NetworkDetails {
+        let details = try details(for: id)
+        try save(details)
+        return details
+    }
+
     public func save(_ details: NetworkDetails) throws {
         try forget(details.id)
         let status = SecItemAdd(

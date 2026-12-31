@@ -172,7 +172,7 @@ final class AppModel {
     func share(_ row: Row) {
         guard listening == nil else { return }
         attempt {
-            let details = try demo ? Demo.details : vault.details(for: row.id)
+            let details = try demo ? Demo.details : vault.detailsMadeOurs(for: row.id)
             let routers = finder.networks.map { $0.routers.map { $0.vendor ?? "?" }.sorted().joined(separator: "+") }
             log.add("sharing; border routers nearby, by network: \(routers.joined(separator: " | "))")
             let stream = try Sharing.start(
