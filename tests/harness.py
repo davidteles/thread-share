@@ -49,25 +49,25 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
-def start(build: Path, *options: str, hidden: bool = True, usual_port: bool = False) -> Share:
+def start(build: Path, *options: str, hidden: bool = True, usual_port: bool = False, network: str = EXAMPLE) -> Share:
     """Tests run side by side, so each one gets a port of its own unless it's about the usual port."""
     if usual_port or "--port" in options:
-        return launch(build, *options, hidden=hidden)
+        return launch(build, *options, hidden=hidden, network=network)
     for _ in range(4):
         try:
-            return launch(build, *options, "--port", str(free_port()), hidden=hidden)
+            return launch(build, *options, "--port", str(free_port()), hidden=hidden, network=network)
         except AssertionError as error:  # another test was faster
             if "that port is in use" not in str(error):
                 raise
-    return launch(build, *options, "--port", str(free_port()), hidden=hidden)
+    return launch(build, *options, "--port", str(free_port()), hidden=hidden, network=network)
 
 
-def launch(build: Path, *options: str, hidden: bool) -> Share:
+def launch(build: Path, *options: str, hidden: bool, network: str) -> Share:
     command = [build / "thread-share", "--plain", *options, *(["--hidden"] if hidden else [])]
     process = subprocess.Popen(
         command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
     )
-    process.stdin.write(EXAMPLE + "\n")
+    process.stdin.write(network + "\n")
     process.stdin.close()
     process.stdin = None
     share = Share(process)

@@ -265,6 +265,7 @@ def test_it_uses_the_name_of_a_border_router_of_the_network():
     """With any other name, SmartThings takes the network but its border router stays where it is."""
     from zeroconf import ServiceInfo, Zeroconf
 
+    example_id, own_id = "02784020fbd06377", "2222222222222222"  # the tests beside this one share the example network
     name = f"Test Router {os.getpid()}"
     routers = [
         ServiceInfo(
@@ -272,17 +273,17 @@ def test_it_uses_the_name_of_a_border_router_of_the_network():
             f"{label}._meshcop._udp.local.",
             addresses=[socket.inet_aton("127.0.0.1")],
             port=9,
-            properties={"nn": "ESP-BR-4760", "xp": bytes.fromhex(network)},
+            properties={"nn": "ESP-BR-4760", "xp": bytes.fromhex(extended_pan_id)},
             server=f"test-router-{os.getpid()}.local.",
         )
-        for label, network in [(f"Other {name}", "1111111111111111"), (name, "02784020fbd06377")]
+        for label, extended_pan_id in [(f"Other {name}", "1111111111111111"), (name, own_id)]
     ]
     zeroconf = Zeroconf()
     share = None
     try:
         for router in routers:
             zeroconf.register_service(router)
-        share = start(BUILD, hidden=False)
+        share = start(BUILD, hidden=False, network=EXAMPLE.replace(example_id, own_id))
         kind = "_meshcop-e._udp.local."
         info = wait_for(lambda: zeroconf.get_service_info(kind, f"{name}.{kind}", 500), 10, "the announcement")
         assert info.port == share.port
