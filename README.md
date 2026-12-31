@@ -67,6 +67,15 @@ make
 
 It also reads the details from a pipe, so they don't end up in your shell history. On Linux, install `libavahi-compat-libdnssd-dev` first.
 
+## Something doesn't work?
+
+Save a log and attach it to a [bug report](../../issues/new/choose):
+
+- **In the app:** **Help → Save Log for a Bug Report…**, right after it went wrong and before you quit the app.
+- **On the command line:** add `--log FILE`.
+
+The log shows each step of the exchange with the other device, and the makers of the border routers nearby. It doesn't contain the code, network names, keys or addresses, and it's only saved when you ask.
+
 ## Is it safe?
 
 The details of a Thread network work like a Wi-Fi password: whoever has them can join.

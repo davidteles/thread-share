@@ -4,4 +4,4 @@ All notable changes to this project. Versions follow [semantic versioning](https
 
 ## Unreleased
 
-First version: the engine, the command line, the Mac app and the tests.
+First version: the engine, the command line, the Mac app, a log for bug reports, and the tests.

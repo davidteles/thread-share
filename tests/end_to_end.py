@@ -58,6 +58,58 @@ def test_every_step_is_shown_on_a_busy_computer():
             assert result == (0, ["state=connected", "state=done"])
 
 
+def test_a_computer_that_freezes_for_a_moment_does_not_break_it():
+    """Freezes one of the two sides somewhere in the exchange, so that messages arrive late and twice."""
+
+    def exchange(seed: int) -> str | None:
+        rng = random.Random(seed)
+        share = start(BUILD)
+        try:
+            with ThreadPoolExecutor(1) as other_side:
+                result = other_side.submit(fetch, BUILD, share)
+                time.sleep(rng.uniform(0, 0.05))
+                share.process.send_signal(signal.SIGSTOP)
+                time.sleep(rng.uniform(0.3, 1.8))
+                share.process.send_signal(signal.SIGCONT)
+                return result.result()
+        finally:
+            share.stop()
+
+    with ThreadPoolExecutor(16) as pool:
+        assert set(pool.map(exchange, range(48))) == {EXAMPLE}
+
+
+def test_the_log_tells_what_happened_without_secrets(tmp_path):
+    log = tmp_path / "bug report.log"
+    share = start(BUILD, "--log", str(log), hidden=False)
+    wait_for(lambda: "announced on the network" in log.read_text(), 10, "the announcement")
+    assert fetch(BUILD, share, wrong_code(share.code)) is None
+    assert fetch(BUILD, share) == EXAMPLE
+    assert share.finish()[0] == 0
+    text = log.read_text()
+    for expected in ["on channel 14", "counted as a wrong code", "the code is right", "POST c/ag", "state: done"]:
+        assert expected in text, text
+
+    dataset = bytes.fromhex(EXAMPLE)
+    secrets = [share.code, share.code.encode().hex(), "ESP-BR", "127.0.0.1", *own_addresses(), socket.gethostname()]
+    # Every run of four bytes of the network's details, as hex and as text.
+    secrets += [dataset[i : i + 4].hex() for i in range(len(dataset) - 3)]
+    found = [secret for secret in secrets if secret.lower() in text.lower()]
+    assert not found, text
+
+
+def test_a_log_that_cannot_be_written_is_reported(tmp_path):
+    result = subprocess.run(
+        [BUILD / "thread-share", "--log", tmp_path / "missing" / "file.log"],
+        input=EXAMPLE,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 2
+    assert "log can't be written" in result.stderr
+
+
 def test_one_wrong_code_counts_once_and_the_right_one_still_works(share):
     assert fetch(BUILD, share, wrong_code(share.code)) is None
     assert fetch(BUILD, share) == EXAMPLE

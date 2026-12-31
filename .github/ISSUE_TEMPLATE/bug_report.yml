@@ -20,9 +20,15 @@ body:
       placeholder: "0.1.0, macOS 26.2"
     validations:
       required: true
+  - type: input
+    id: other_side
+    attributes:
+      label: The app and border router that should join
+      placeholder: "SmartThings on an iPhone, with a soundbar"
+    validations:
+      required: true
   - type: textarea
     id: logs
     attributes:
-      label: Logs or configuration
-      description: Remove passwords, tokens, network details and personal details first.
-      render: yaml
+      label: Log
+      description: "In the app: Help > Save Log for a Bug Report. On the command line: --log FILE. Drop the file here. Never paste your network's details."

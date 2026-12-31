@@ -17,4 +17,7 @@ struct agent {
 /* Builds the reply to one request. Returns its length, or 0 when nothing should be sent. */
 size_t agent_handle(struct agent *agent, const uint8_t *request, size_t len, uint8_t reply[AGENT_REPLY_MAX]);
 
+/* Describes a request or a reply for the log: what it is and which fields it has, not what they hold. */
+void agent_describe(const uint8_t *message, size_t len, char *text, size_t cap);
+
 #endif

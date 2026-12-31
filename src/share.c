@@ -1,6 +1,8 @@
 #include "share.h"
 
+#include <errno.h>
 #include <poll.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,8 +33,14 @@ struct share {
     int64_t expires_at, session_deadline;
     unsigned wrong_codes;
 
+    void (*log)(void *context, const char *line);
+    void *log_context;
+    int64_t started_at;
+    unsigned devices; /* how many connections were tried, to tell them apart in the log */
+
     struct udp udp;
     struct announce *announce;
+    bool announced;
     struct agent agent;
 
     /* The device being talked to, and its datagram waiting to be read. */
@@ -61,11 +69,50 @@ static int64_t earlier(int64_t a, int64_t b)
     return a < b ? a : b;
 }
 
+__attribute__((format(printf, 2, 3))) static void note(struct share *share, const char *format, ...)
+{
+    if (share->log == NULL) {
+        return;
+    }
+    char line[400];
+    int64_t ms = now_ms() - share->started_at;
+    int used = snprintf(line, sizeof(line), "%4d.%03d  ", (int) (ms / 1000), (int) (ms % 1000));
+    va_list args;
+    va_start(args, format);
+    vsnprintf(line + used, sizeof(line) - (size_t) used, format, args);
+    va_end(args);
+    share->log(share->log_context, line);
+}
+
+static void note_datagram(struct share *share, const char *direction, const uint8_t *data, size_t len)
+{
+    /* The start of a DTLS record isn't secret: its kind, and before encryption also the step. */
+    static const char *const steps[] = {[1] = "ClientHello", [2] = "ServerHello", [3] = "HelloVerifyRequest",
+                                        [12] = "ServerKeyExchange", [14] = "ServerHelloDone",
+                                        [16] = "ClientKeyExchange"};
+    const char *what = "not DTLS";
+    if (len > 13 && data[1] == 0xfe) {
+        bool encrypted = data[3] != 0 || data[4] != 0;
+        size_t step = data[13];
+        what = data[0] == 20                                                             ? "ChangeCipherSpec"
+               : data[0] == 21                                                           ? "alert"
+               : data[0] == 23                                                           ? "message"
+               : data[0] != 22                                                           ? "unknown record"
+               : encrypted                                                               ? "Finished"
+               : step < sizeof(steps) / sizeof(steps[0]) && steps[step] != NULL ? steps[step]
+                                                                                         : "other handshake step";
+    }
+    note(share, "device %u: %s %zu bytes (%s)", share->devices, direction, len, what);
+}
+
 static int send_datagram(void *context, const unsigned char *buf, size_t len)
 {
     struct share *share = context;
+    note_datagram(share, "sent", buf, len);
     /* A lost datagram is normal on UDP: DTLS sends it again. */
-    udp_send(&share->udp, &share->peer, buf, len);
+    if (udp_send(&share->udp, &share->peer, buf, len) != 0) {
+        note(share, "device %u: sending failed: %s", share->devices, strerror(errno));
+    }
     return (int) len;
 }
 
@@ -167,6 +214,9 @@ struct share *share_start(const struct dataset *ds, const struct share_options *
         return NULL;
     }
     share->dataset = *ds;
+    share->log = options->log;
+    share->log_context = options->log_context;
+    share->started_at = now_ms();
     share->udp.fd4 = share->udp.fd6 = -1;
     mbedtls_entropy_init(&share->entropy);
     mbedtls_ctr_drbg_init(&share->rng);
@@ -175,10 +225,15 @@ struct share *share_start(const struct dataset *ds, const struct share_options *
     mbedtls_ssl_init(&share->ssl);
     *error = set_up(share, options);
     if (*error != NULL) {
+        note(share, "can't start: %s", *error);
         share_stop(share);
         return NULL;
     }
     share->expires_at = now_ms() + (int64_t) seconds * 1000;
+    note(share, "ready: %u seconds, port %u, IPv4 %s, IPv6 %s, announcement %s, network on channel %d with %zu bytes",
+         seconds, share->udp.port, share->udp.fd4 >= 0 ? "yes" : "no", share->udp.fd6 >= 0 ? "yes" : "no",
+         options->hidden ? "off" : options->service_name != NULL ? "with its own name" : "on",
+         dataset_channel(&share->dataset), share->dataset.len);
     return share;
 }
 
@@ -190,6 +245,7 @@ void share_stop(struct share *share)
     if (share->state == SHARE_CONNECTED) {
         mbedtls_ssl_close_notify(&share->ssl);
     }
+    note(share, "stopped");
     announce_stop(share->announce);
     udp_close(&share->udp);
     mbedtls_ssl_free(&share->ssl);
@@ -218,12 +274,21 @@ static void continue_session(struct share *share)
             return;
         }
         if (n <= 0) {
+            note(share, "device %u: closed the connection (-0x%04x)", share->devices, (unsigned) -n);
             end_session(share);
             return;
         }
         share->session_deadline = now_ms() + IDLE_MS;
         size_t len = agent_handle(&share->agent, request, (size_t) n, reply);
+        char text[300];
+        agent_describe(request, (size_t) n, text, sizeof(text));
+        note(share, "device %u: asked  %s", share->devices, text);
+        if (len > 0) {
+            agent_describe(reply, len, text, sizeof(text));
+            note(share, "device %u: answer %s", share->devices, text);
+        }
         if (len > 0 && mbedtls_ssl_write(&share->ssl, reply, len) < 0) {
+            note(share, "device %u: the answer could not be sent", share->devices);
             end_session(share);
             return;
         }
@@ -238,6 +303,7 @@ static void continue_handshake(struct share *share)
 {
     int error = mbedtls_ssl_handshake(&share->ssl);
     if (error == 0) {
+        note(share, "device %u: the code is right", share->devices);
         share->state = SHARE_CONNECTED;
         share->session_deadline = now_ms() + IDLE_MS;
         continue_session(share);
@@ -249,6 +315,10 @@ static void continue_handshake(struct share *share)
                            share->ssl.MBEDTLS_PRIVATE(state) > MBEDTLS_SSL_CLIENT_HELLO;
     if (error == MBEDTLS_ERR_SSL_WANT_READ && address_checked) {
         return; /* going well, more to come */
+    }
+    if (error != MBEDTLS_ERR_SSL_HELLO_VERIFY_REQUIRED && error != MBEDTLS_ERR_SSL_WANT_READ) {
+        note(share, "device %u: refused (-0x%04x), %s", share->devices, (unsigned) -error,
+             address_checked ? "counted as a wrong code" : "it can't talk to us this way");
     }
     if (address_checked && ++share->wrong_codes >= SHARE_MAX_WRONG_CODES) {
         share->state = SHARE_LOCKED;
@@ -280,11 +350,20 @@ static void read_datagrams(struct share *share)
         if (n < 0) {
             return;
         }
-        if (n == 0 || (share->has_peer && !udp_same_peer(&from, &share->peer))) {
-            continue; /* one device at a time */
+        if (n == 0) {
+            continue;
+        }
+        if (share->has_peer && !udp_same_peer(&from, &share->peer)) {
+            note(share, "another device sent %zd bytes; one at a time", n);
+            continue;
         }
         if (!share->has_peer) {
             uint8_t id[18];
+            if (!udp_same_peer(&from, &share->peer)) {
+                share->devices++;
+                note(share, "device %u: first contact, over %s", share->devices,
+                     from.peer.any.sa_family == AF_INET6 ? "IPv6" : "IPv4");
+            }
             share->has_peer = true;
             share->peer = from;
             share->session_deadline = now_ms() + HANDSHAKE_MS;
@@ -293,6 +372,7 @@ static void read_datagrams(struct share *share)
                 return;
             }
         }
+        note_datagram(share, "received", datagram, (size_t) n);
         memcpy(share->datagram, datagram, (size_t) n);
         share->datagram_len = (size_t) n;
         continue_with_peer(share);
@@ -303,6 +383,7 @@ static void check_clock(struct share *share)
 {
     if (share->state == SHARE_CONNECTED) {
         if (now_ms() >= share->session_deadline) {
+            note(share, "device %u: silent for too long", share->devices);
             end_session(share);
         }
     } else if (now_ms() >= share->expires_at) {
@@ -310,8 +391,11 @@ static void check_clock(struct share *share)
     } else if (share->has_peer) {
         if (now_ms() < share->session_deadline) {
             continue_with_peer(share); /* sends again what got lost */
-        } else if (listen_again(share) != 0) {
-            share->state = SHARE_FAILED;
+        } else {
+            note(share, "device %u: silent for too long, free for the next one", share->devices);
+            if (listen_again(share) != 0) {
+                share->state = SHARE_FAILED;
+            }
         }
     }
 }
@@ -321,19 +405,31 @@ enum share_state share_step(struct share *share, int wait_ms)
     if (share_is_over(share->state)) {
         return share->state;
     }
+    const enum share_state before = share->state;
     int64_t wait = earlier(wait_ms, 100); /* DTLS resends and countdowns need a regular look */
     struct pollfd fds[3] = {{.fd = share->udp.fd4, .events = POLLIN},
                             {.fd = share->udp.fd6, .events = POLLIN},
                             {.fd = share->announce != NULL ? announce_fd(share->announce) : -1, .events = POLLIN}};
     if (poll(fds, 3, (int) wait) > 0) {
-        if (fds[2].revents != 0 && announce_step(share->announce) != 0) {
-            share->state = SHARE_FAILED;
-            return share->state;
+        if (fds[2].revents != 0) {
+            bool well = announce_step(share->announce) == 0;
+            if (!well || !share->announced) {
+                note(share, "%s", well ? "announced on the network" : "the announcement failed (mDNS)");
+            }
+            share->announced = well;
+            if (!well) {
+                share->state = SHARE_FAILED;
+                return share->state;
+            }
         }
         read_datagrams(share);
     }
     if (!share_is_over(share->state)) {
         check_clock(share);
+    }
+    if (share->state != before) {
+        static const char *const names[] = {"waiting", "connected", "done", "interrupted", "expired", "locked", "failed"};
+        note(share, "state: %s", names[share->state]);
     }
     return share->state;
 }

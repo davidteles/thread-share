@@ -101,6 +101,31 @@ private func fetch(port: UInt16, code: String) async throws -> Int32 {
     #expect(states.last == .done)
 }
 
+@Test(.timeLimit(.minutes(1))) func logsWithoutSecrets() async throws {
+    let log = SessionLog()
+    var code = ""
+    for await progress in try Sharing.start(NetworkDetails(hex: example), announce: false, log: log) {
+        if code.isEmpty {
+            code = progress.code
+            #expect(try await fetch(port: progress.port, code: code) == 0)
+        }
+    }
+    log.add("Home Assistant", URLError(.cannotFindHost, userInfo: [NSURLErrorFailingURLStringErrorKey: "http://home"]))
+    #expect(log.text.hasPrefix("Thread Share "))
+    #expect(log.text.contains("the code is right"))
+    #expect(log.text.contains("NSURLErrorDomain -1003"))
+    for secret in [code, "ESP-BR-4760", "c3d8c8cf", "127.0.0.1", "http://home"] {
+        #expect(!log.text.contains(secret))
+    }
+}
+
+@Test func keepsTheNewestLogLines() {
+    let log = SessionLog()
+    for line in 1...6000 { log.add("line \(line).") }
+    #expect(log.text.contains("line 6000."))
+    #expect(!log.text.contains("line 1."))
+}
+
 @Test(.timeLimit(.minutes(1))) func stopsWhenNobodyListens() async throws {
     var port: UInt16 = 0
     var code = ""

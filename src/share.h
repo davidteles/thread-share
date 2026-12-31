@@ -23,6 +23,11 @@ struct share_options {
     uint16_t port;            /* 0 picks a free one */
     const char *service_name; /* name other devices see; NULL makes one from the network name */
     bool hidden;              /* don't announce on the network, for tests */
+
+    /* Gets a line for everything that happens, for bug reports. Lines never contain the code, the
+     * network's name or keys, or anybody's address. */
+    void (*log)(void *context, const char *line);
+    void *log_context;
 };
 
 struct share;

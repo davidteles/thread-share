@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/utsname.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -40,6 +41,8 @@ static void usage(FILE *out)
           "  --seconds N   how long the code works, 30 to 600 (default 300)\n"
           "  --name TEXT   the name other devices see\n"
           "  --port N      a fixed UDP port instead of a free one\n"
+          "  --log FILE    write what happens to a file, for a bug report. It leaves out the\n"
+          "                code, the network's name and keys, and addresses\n"
           "  --plain       simple lines for scripts, no QR code\n"
           "  --hidden      don't announce the code on the network (for tests)\n"
           "  --version, --help\n"
@@ -162,9 +165,26 @@ static enum share_state run(struct share *share, bool plain)
     return state;
 }
 
+static void write_log(void *context, const char *line)
+{
+    fprintf(context, "%s\n", line);
+    fflush(context);
+}
+
+static FILE *open_log(const char *path)
+{
+    FILE *file = fopen(path, "w");
+    struct utsname system;
+    if (file != NULL && uname(&system) >= 0) {
+        fprintf(file, "thread-share " VERSION " on %s %s (%s)\n", system.sysname, system.release, system.machine);
+    }
+    return file;
+}
+
 int main(int argc, char **argv)
 {
     struct share_options options = {0};
+    const char *log_path = NULL;
     bool plain = false;
     long number;
     for (int i = 1; i < argc; i++) {
@@ -182,6 +202,9 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--name") == 0 && *value != '\0') {
             options.service_name = value;
             i++;
+        } else if (strcmp(argv[i], "--log") == 0 && *value != '\0') {
+            log_path = value;
+            i++;
         } else if (strcmp(argv[i], "--seconds") == 0 && parse_number(value, 1, SHARE_MAX_SECONDS, &number)) {
             options.seconds = (unsigned) number;
             i++;
@@ -193,6 +216,14 @@ int main(int argc, char **argv)
             return 2;
         }
     }
+
+    FILE *log = log_path != NULL ? open_log(log_path) : NULL;
+    if (log_path != NULL && log == NULL) {
+        fprintf(stderr, "thread-share: the log can't be written to %s: %s\n", log_path, strerror(errno));
+        return 2;
+    }
+    options.log = log != NULL ? write_log : NULL;
+    options.log_context = log;
 
     struct sigaction action = {.sa_handler = on_signal};
     sigaction(SIGINT, &action, NULL);

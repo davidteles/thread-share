@@ -289,6 +289,28 @@ static void test_agent_as_proxy(void)
               "\x30\x02\xf0\xbe", reply) == 0);
 }
 
+static void test_agent_describe(void)
+{
+    char text[300];
+    static const struct {
+        const char *message;
+        size_t len;
+        const char *expected;
+    } cases[] = {
+        {"\x40\x02\x00\x01\xb1" "c\x02" "ag\xff\x0d\x02\x00\x01", 14, "POST c/ag[13:0,1]"},
+        {"\x61\x44\x00\x01\xaa\xff\x10\x01\x01\x05\x02\xde\xad", 13, "2.04 [16:accept 5]"},
+        {"\x40\x02\x00\x01\xb1" "\n", 6, "POST ?[]"},
+        {"\x40\x02\x00\x01\xff\x05\x09\x01", 8, "POST [damaged]"},
+        {"\x00", 1, "unreadable, 1 bytes"},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        agent_describe((const uint8_t *) cases[i].message, cases[i].len, text, sizeof(text));
+        CHECK(strcmp(text, cases[i].expected) == 0);
+    }
+    agent_describe((const uint8_t *) cases[0].message, cases[0].len, text, 8); /* a short line is cut */
+    CHECK(strcmp(text, "POST c/") == 0);
+}
+
 /* Random and damaged requests: the memory checks in this build stop on any mistake. */
 static void test_agent_with_garbage(void)
 {
@@ -319,6 +341,8 @@ static void test_agent_with_garbage(void)
         if (agent_handle(&agent, request, len, reply) > AGENT_REPLY_MAX) {
             failures++;
         }
+        char text[300];
+        agent_describe(request, len, text, sizeof(text));
         free(request);
     }
     checks++;
@@ -330,6 +354,7 @@ int main(void)
     test_dataset();
     test_agent();
     test_agent_as_proxy();
+    test_agent_describe();
     test_agent_with_garbage();
     printf("unit: %d checks, %d failed\n", checks, failures);
     return failures > 0;

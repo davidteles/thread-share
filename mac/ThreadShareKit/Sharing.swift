@@ -48,17 +48,23 @@ public enum Sharing {
 
     /// Makes a code and reports every change until it has been used, expires, or the caller stops listening.
     public static func start(
-        _ details: NetworkDetails, seconds: UInt32 = 0, announce: Bool = true
+        _ details: NetworkDetails, seconds: UInt32 = 0, announce: Bool = true, log: SessionLog = SessionLog()
     ) throws -> AsyncStream<SharingProgress> {
         var dataset = try NetworkDetails.read(details.hex)
         var options = share_options()
         options.seconds = seconds
         options.hidden = !announce
+        // The engine holds on to the log for as long as the C code can call this.
+        options.log_context = Unmanaged.passUnretained(log).toOpaque()
+        options.log = { context, line in
+            guard let context, let line else { return }
+            Unmanaged<SessionLog>.fromOpaque(context).takeUnretainedValue().add(String(cString: line))
+        }
         var reason: UnsafePointer<CChar>?
         guard let share = share_start(&dataset, &options, &reason) else {
             throw CannotStart(reason: reason.map { String(cString: $0) } ?? "unknown reason")
         }
-        let engine = Engine(share: share)
+        let engine = Engine(share: share, log: log)
         let (stream, continuation) = AsyncStream.makeStream(of: SharingProgress.self)
         continuation.onTermination = { _ in engine.stop() }
         Thread.detachNewThread { engine.run(reportTo: continuation) }
@@ -69,10 +75,11 @@ public enum Sharing {
 /// Owns the C engine. Only its own thread touches `share`; the lock guards the wish to stop.
 private final class Engine: @unchecked Sendable {
     private let share: OpaquePointer
+    private let log: SessionLog
     private let lock = NSLock()
     private var stopped = false
 
-    init(share: OpaquePointer) { self.share = share }
+    init(share: OpaquePointer, log: SessionLog) { (self.share, self.log) = (share, log) }
 
     func stop() { lock.withLock { stopped = true } }
 

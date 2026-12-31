@@ -60,7 +60,11 @@ static void connect_with_code(struct client *c, const char *address, const char 
     check(mbedtls_ssl_set_hs_ecjpake_password(&c->ssl, (const unsigned char *) code, strlen(code)), "the code");
     mbedtls_ssl_set_bio(&c->ssl, &c->net, mbedtls_net_send, NULL, mbedtls_net_recv_timeout);
     mbedtls_ssl_set_timer_cb(&c->ssl, &c->timer, mbedtls_timing_set_delay, mbedtls_timing_get_delay);
-    check(mbedtls_ssl_handshake(&c->ssl), "the handshake (wrong or used code?)");
+    int error;
+    do {
+        error = mbedtls_ssl_handshake(&c->ssl);
+    } while (error == MBEDTLS_ERR_SSL_WANT_READ); /* a repeated datagram was skipped */
+    check(error, "the handshake (wrong or used code?)");
 }
 
 /* Sends a POST to c/<name> and returns the reply's payload. */
@@ -77,7 +81,11 @@ static size_t request(struct client *c, const char *name, const uint8_t *payload
         len += n;
     }
     check(mbedtls_ssl_write(&c->ssl, message, len), "sending");
-    int got = check(mbedtls_ssl_read(&c->ssl, reply, cap), "reading the reply");
+    int got;
+    do {
+        got = mbedtls_ssl_read(&c->ssl, reply, cap);
+    } while (got == MBEDTLS_ERR_SSL_WANT_READ);
+    check(got, "reading the reply");
     if (got < 5 || reply[1] != 0x44 || reply[4] != 0x5a) {
         fprintf(stderr, "thread-fetch: c/%s was refused\n", name);
         exit(EXIT_REFUSED);

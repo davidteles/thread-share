@@ -18,7 +18,11 @@ struct ThreadShareApp: App {
                 .frame(width: 420, height: 560)
         }
         .windowResizability(.contentSize)
-        .commands { CommandGroup(replacing: .help) {} }
+        .commands {
+            CommandGroup(replacing: .help) {
+                Button("Save Log for a Bug Report…") { model.saveLog() }
+            }
+        }
     }
 }
 
@@ -76,6 +80,7 @@ final class AppModel {
     private(set) var sharing: (name: String, progress: SharingProgress)?
     var problem: String?
 
+    private let log = SessionLog()
     private let vault = Vault()
     private let demo: Bool
     private var listening: Task<Void, Never>?
@@ -138,10 +143,20 @@ final class AppModel {
             if let row, !known.contains(where: { $0.id == row.id }) {
                 return "Home Assistant doesn't know “\(row.name)”."
             }
+            log.add("Home Assistant: \(known.count) networks, \(here.count) of them nearby")
             return nil
         } catch {
+            log.add("Home Assistant", error)
             return error.localizedDescription
         }
+    }
+
+    func saveLog() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "Thread Share.log"
+        panel.message = "The log has no codes, network names, keys or addresses."
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        attempt { try log.text.write(to: file, atomically: true, encoding: .utf8) }
     }
 
     func forget(_ id: String) {
@@ -154,7 +169,9 @@ final class AppModel {
     func share(_ row: Row) {
         attempt {
             let details = try demo ? Demo.details : vault.details(for: row.id)
-            let stream = try Sharing.start(details, announce: !demo)
+            let routers = finder.networks.map { $0.routers.map { $0.vendor ?? "?" }.sorted().joined(separator: "+") }
+            log.add("sharing; border routers nearby, by network: \(routers.joined(separator: " | "))")
+            let stream = try Sharing.start(details, announce: !demo, log: log)
             listening = Task {
                 for await progress in stream { sharing = (row.name, progress) }
             }

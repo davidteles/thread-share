@@ -37,6 +37,9 @@ struct CodeView: View {
                 Spacer()
             }
             Spacer(minLength: 0)
+            if isOver && progress.state != .done {
+                Button("Save Log…") { model.saveLog() }.buttonStyle(.link)
+            }
             Button(isOver ? "Done" : "Stop") { model.stopSharing() }
                 .controlSize(.large)
                 .keyboardShortcut(isOver ? .defaultAction : .cancelAction)

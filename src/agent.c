@@ -1,5 +1,7 @@
 #include "agent.h"
 
+#include <stdarg.h>
+#include <stdio.h>
 #include <string.h>
 
 /* CoAP (RFC 7252). */
@@ -238,4 +240,60 @@ size_t agent_handle(struct agent *agent, const uint8_t *request, size_t len, uin
         return answer_proxied(agent, &req, reply);
     }
     return answer(agent, &req, reply, AGENT_REPLY_MAX);
+}
+
+static void append(char *text, size_t cap, const char *format, ...)
+{
+    size_t used = strlen(text);
+    va_list args;
+    va_start(args, format);
+    vsnprintf(text + used, cap - used, format, args);
+    va_end(args);
+}
+
+static void append_message(char *text, size_t cap, const uint8_t *message, size_t len, bool inner)
+{
+    struct request msg;
+    if (!parse(&msg, message, len)) {
+        append(text, cap, "unreadable, %zu bytes", len);
+        return;
+    }
+    if (msg.code == CODE_POST) {
+        append(text, cap, "POST ");
+    } else {
+        append(text, cap, "%u.%02u ", msg.code >> 5, msg.code & 31);
+    }
+    for (const char *c = msg.path; *c != '\0'; c++) {
+        append(text, cap, "%c", *c > ' ' && *c <= '~' ? *c : '?');
+    }
+    append(text, cap, "[");
+    for (size_t i = 0; i + 2 <= msg.payload_len;) {
+        uint8_t type = msg.payload[i];
+        size_t n = 0;
+        const uint8_t *value = tlv_find(msg.payload + i, msg.payload_len - i, type, &n);
+        if (value == NULL) {
+            append(text, cap, "%sdamaged", i > 0 ? " " : "");
+            break;
+        }
+        append(text, cap, "%s%u", i > 0 ? " " : "", type);
+        for (size_t k = 0; type == TLV_GET && k < n; k++) {
+            append(text, cap, "%c%u", k == 0 ? ':' : ',', value[k]); /* the fields it asks for */
+        }
+        if (type == TLV_STATE && n == 1) {
+            append(text, cap, ":%s", value[0] == STATE_ACCEPT ? "accept" : value[0] == STATE_REJECT ? "reject" : "?");
+        }
+        if (type == TLV_UDP_ENCAPSULATION && n > 4 && !inner) {
+            append(text, cap, "(");
+            append_message(text, cap, value + 4, n - 4, true);
+            append(text, cap, ")");
+        }
+        i = (size_t) (value - msg.payload) + n;
+    }
+    append(text, cap, "]");
+}
+
+void agent_describe(const uint8_t *message, size_t len, char *text, size_t cap)
+{
+    text[0] = '\0';
+    append_message(text, cap, message, len, false);
 }
