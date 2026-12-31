@@ -15,12 +15,13 @@ USER_CONFIG := -DMBEDTLS_USER_CONFIG_FILE='<mbedtls_user_config.h>' -I'$(CURDIR)
 CFLAGS ?= -O2 -g
 WARNINGS := -std=c11 -Wall -Wextra -Wpedantic -Wshadow -Werror
 HARDENING := -fstack-protector-strong -D_FORTIFY_SOURCE=2
-ALL_CFLAGS = $(WARNINGS) $(HARDENING) $(CFLAGS) $(SANITIZE) -isystem $(MBEDTLS)/include $(USER_CONFIG) \
+ALL_CFLAGS = $(CPPFLAGS) $(WARNINGS) $(HARDENING) $(CFLAGS) $(SANITIZE) -isystem $(MBEDTLS)/include $(USER_CONFIG) \
 	-DVERSION='"$(VERSION)"' -MMD -MP
-# mDNS is part of macOS; on Linux it comes from Avahi.
+# mDNS is part of macOS; on Linux it comes from Avahi. Linux also hides newer functions unless asked.
 ifeq ($(shell uname),Darwin)
 export MACOSX_DEPLOYMENT_TARGET := 14.0
 else
+CPPFLAGS += -D_GNU_SOURCE
 LDLIBS += -ldns_sd
 endif
 

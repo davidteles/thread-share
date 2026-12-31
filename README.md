@@ -5,9 +5,17 @@ Add another border router to the Thread network you already have, even when your
 Thread Share runs on your Mac. It finds the Thread networks at home and shows a **one-time code** and a **QR code** for one of them. Type or scan the code in the other app, and its border router joins your network instead of making a second one.
 
 <p>
-  <img src="docs/networks.png" width="300" alt="The Thread networks at home, each with a button to share it">
-  <img src="docs/code.png" width="300" alt="A QR code and the nine-digit code, with the time left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screens/networks-dark.png">
+    <img src="docs/screens/networks-light.png" width="300" alt="The Thread networks at home, each with a button to share it">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screens/code-dark.png">
+    <img src="docs/screens/code-light.png" width="300" alt="A QR code and the nine-digit code, with the time left">
+  </picture>
 </p>
+
+_The networks and codes in these pictures are made up._
 
 No Thread radio, extra hardware or special Apple permission is needed. A Linux and macOS command line is included.
 
@@ -27,8 +35,25 @@ No Thread radio, extra hardware or special Apple permission is needed. A Linux a
 2. **Choose your network** and click **Add Details…**. Get its details in one of two ways:
    - **From Home Assistant.** Your browser opens, you log in as an administrator, and the app reads the networks. Home Assistant needs to know your network first. For a network made by an Apple or Google hub, open the Home Assistant app on your phone, go to **Settings → Connectivity → Thread**, and select **Send credentials to Home Assistant**.
    - **Paste them**, if you have your own OpenThread border router. `ot-ctl dataset active -x` shows the line.
+
+   <p>
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="docs/screens/details-dark.png">
+       <img src="docs/screens/details-light.png" width="300" alt="Get the details from Home Assistant, or paste them">
+     </picture>
+   </p>
+
 3. **Click Share.** The code works once, for five minutes.
 4. **In the other app**, choose to join an existing Thread network, then type or scan the code. In SmartThings, look in the hub's settings under **Manage Thread network → Unify Thread network**.
+
+   The app tells you when the other side has the network:
+
+   <p>
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="docs/screens/done-dark.png">
+       <img src="docs/screens/done-light.png" width="300" alt="Network shared: the other app has what it needs to join">
+     </picture>
+   </p>
 
 Both devices must be on the same home network.
 

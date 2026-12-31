@@ -18,7 +18,7 @@ GitHub runs all of them on every pull request.
 - **`build/thread-fetch`** plays the receiving side: `echo CODE | build/thread-fetch ADDRESS PORT`. It hides the keys unless you add `--reveal`.
 - **`tests/fake_home_assistant.py [allow|deny|not-admin|empty]`** is the stand-in for Home Assistant.
 - **`ThreadShareApp --demo`** opens the app with made-up networks.
-- **`ThreadShareApp --screenshots FOLDER`** draws the app's screens for the guide.
+- **`ThreadShareApp --screenshots FOLDER`** draws the app's screens for the README, with made-up networks. They're in `docs/screens`.
 
 ## By hand, before a release
 
