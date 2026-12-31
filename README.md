@@ -19,7 +19,7 @@ _The networks and codes in these pictures are made up._
 
 No Thread radio, extra hardware or special Apple permission is needed. A Linux and macOS command line is included.
 
-> **Status: early.** It has been tested against OpenThread's official commissioner. No commercial app has been tried yet.
+> **Status: early.** It has been tested against OpenThread's official commissioner. SmartThings finds the code, but nobody has completed the whole join with a commercial app yet.
 
 ## How to use it
 
@@ -55,7 +55,7 @@ No Thread radio, extra hardware or special Apple permission is needed. A Linux a
      </picture>
    </p>
 
-Both devices must be on the same home network.
+**Do you separate your networks (VLANs)?** The other border router itself connects to your Mac, not the phone with the app. Let it reach the Mac on **UDP port 46500** while it joins, and let mDNS through between the two networks.
 
 ## Command line
 

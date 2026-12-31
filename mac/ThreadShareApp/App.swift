@@ -171,8 +171,7 @@ final class AppModel {
             let details = try demo ? Demo.details : vault.details(for: row.id)
             let routers = finder.networks.map { $0.routers.map { $0.vendor ?? "?" }.sorted().joined(separator: "+") }
             log.add("sharing; border routers nearby, by network: \(routers.joined(separator: " | "))")
-            let stream = try Sharing.start(
-                details, routerName: row.routers.first?.name, announce: !demo, log: log)
+            let stream = try Sharing.start(details, announce: !demo, log: log)
             listening = Task {
                 for await progress in stream { sharing = (row.name, progress) }
             }

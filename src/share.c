@@ -181,8 +181,11 @@ static const char *set_up(struct share *share, const struct share_options *optio
     if (error != NULL) {
         return error;
     }
-    if (udp_open(&share->udp, options->port) != 0) {
-        return options->port != 0 ? "that port is in use" : "no network connection could be opened";
+    if (options->port != 0 && udp_open(&share->udp, options->port) != 0) {
+        return "that port is in use";
+    }
+    if (options->port == 0 && udp_open(&share->udp, SHARE_PORT) != 0 && udp_open(&share->udp, 0) != 0) {
+        return "no network connection could be opened";
     }
     if (options->hidden) {
         return NULL;
@@ -232,7 +235,7 @@ struct share *share_start(const struct dataset *ds, const struct share_options *
     share->expires_at = now_ms() + (int64_t) seconds * 1000;
     note(share, "ready: %u seconds, port %u, IPv4 %s, IPv6 %s, announcement %s, network on channel %d with %zu bytes",
          seconds, share->udp.port, share->udp.fd4 >= 0 ? "yes" : "no", share->udp.fd6 >= 0 ? "yes" : "no",
-         options->hidden ? "off" : options->service_name != NULL ? "as a border router" : "on",
+         options->hidden ? "off" : options->service_name != NULL ? "with its own name" : "on",
          dataset_channel(&share->dataset), share->dataset.len);
     return share;
 }

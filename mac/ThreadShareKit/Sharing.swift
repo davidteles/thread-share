@@ -47,12 +47,8 @@ public enum Sharing {
     }
 
     /// Makes a code and reports every change until it has been used, expires, or the caller stops listening.
-    ///
-    /// A border router announces its code under the name it already has on the network, and other apps look for
-    /// that name. So `routerName` should be the name of a border router of this network.
     public static func start(
-        _ details: NetworkDetails, routerName: String? = nil, seconds: UInt32 = 0, announce: Bool = true,
-        log: SessionLog = SessionLog()
+        _ details: NetworkDetails, seconds: UInt32 = 0, announce: Bool = true, log: SessionLog = SessionLog()
     ) throws -> AsyncStream<SharingProgress> {
         var dataset = try NetworkDetails.read(details.hex)
         var options = share_options()
@@ -65,9 +61,6 @@ public enum Sharing {
             Unmanaged<SessionLog>.fromOpaque(context).takeUnretainedValue().add(String(cString: line))
         }
         var reason: UnsafePointer<CChar>?
-        let name = routerName.flatMap { strdup($0) }
-        defer { free(name) }
-        options.service_name = UnsafePointer(name)
         guard let share = share_start(&dataset, &options, &reason) else {
             throw CannotStart(reason: reason.map { String(cString: $0) } ?? "unknown reason")
         }

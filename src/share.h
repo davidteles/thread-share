@@ -4,6 +4,7 @@
 
 #include "dataset.h"
 
+#define SHARE_PORT 46500 /* used when it is free, so that people can write a firewall rule */
 #define SHARE_DEFAULT_SECONDS 300
 #define SHARE_MAX_SECONDS 600
 #define SHARE_MAX_WRONG_CODES 10
@@ -20,9 +21,8 @@ enum share_state {
 
 struct share_options {
     unsigned seconds;         /* how long the code works; 0 means the default */
-    uint16_t port;            /* 0 picks a free one */
-    const char *service_name; /* the name of a border router of this network, which other apps look for;
-                               * NULL makes one from the network name */
+    uint16_t port;            /* 0 means SHARE_PORT, or any free one when that is taken */
+    const char *service_name; /* name other devices see; NULL makes one from the network name */
     bool hidden;              /* don't announce on the network, for tests */
 
     /* Gets a line for everything that happens, for bug reports. Lines never contain the code, the

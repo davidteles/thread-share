@@ -8,7 +8,7 @@ struct CodeView: View {
     let progress: SharingProgress
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 18) {
             Text("Share “\(name)”").font(.title2.bold())
             if progress.state == .waiting {
                 QRCode(text: progress.code)
@@ -19,10 +19,7 @@ struct CodeView: View {
                     .textSelection(.enabled)
                     .accessibilityLabel("One-time code \(progress.code.map(String.init).joined(separator: " "))")
                 Text(
-                    """
-                    In the other app, choose to join an existing Thread network, then scan or type this code. \
-                    Both devices must be on the same home network.
-                    """
+                    "In the other app, choose to join an existing Thread network, then scan or type this code. \(hint)"
                 )
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
@@ -49,6 +46,12 @@ struct CodeView: View {
     }
 
     private var isOver: Bool { progress.state != .waiting && progress.state != .connected }
+
+    private var hint: String {
+        progress.secondsLeft > 260
+            ? "Both devices must be on the same home network."
+            : "Nothing happening? The other border router must reach this Mac on UDP port \(progress.port)."
+    }
 
     private var timeLeft: String {
         "Works for \(Duration.seconds(progress.secondsLeft).formatted(.time(pattern: .minuteSecond)))"

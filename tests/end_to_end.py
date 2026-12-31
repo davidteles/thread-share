@@ -313,6 +313,25 @@ def test_a_port_in_use_is_reported():
     assert "that port is in use" in result.stderr
 
 
+def test_the_usual_port_is_used_when_it_is_free():
+    """People who separate their networks need to know it for their firewall."""
+
+    def port() -> int:
+        share = start(BUILD)
+        share.stop()
+        return share.port
+
+    wait_for(lambda: port() == 46500, 20, "the usual port, which another test may be using")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as taken:
+        while True:
+            try:
+                taken.bind(("0.0.0.0", 46500))
+                break
+            except OSError:
+                time.sleep(0.05)
+        assert port() != 46500
+
+
 def test_on_a_terminal_the_details_stay_hidden_and_the_qr_code_can_be_scanned():
     main, side = pty.openpty()
     process = subprocess.Popen(
