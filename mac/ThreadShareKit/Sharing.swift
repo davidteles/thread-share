@@ -46,13 +46,23 @@ public enum Sharing {
         public var errorDescription: String? { "Sharing can't start: \(reason)." }
     }
 
+    public static let usualPort = UInt16(SHARE_PORT)
+
+    /// The port in a text, if a person may use it. Ports below 1024 belong to the system.
+    public static func port(from text: String) -> UInt16? {
+        UInt16(text.trimmingCharacters(in: .whitespaces)).flatMap { $0 >= 1024 ? $0 : nil }
+    }
+
     /// Makes a code and reports every change until it has been used, expires, or the caller stops listening.
+    /// The usual port gives way to a free one when it's taken; any other port is used or refused.
     public static func start(
-        _ details: NetworkDetails, seconds: UInt32 = 0, announce: Bool = true, log: SessionLog = SessionLog()
+        _ details: NetworkDetails, seconds: UInt32 = 0, port: UInt16 = usualPort, announce: Bool = true,
+        log: SessionLog = SessionLog()
     ) throws -> AsyncStream<SharingProgress> {
         var dataset = try NetworkDetails.read(details.hex)
         var options = share_options()
         options.seconds = seconds
+        options.port = port == usualPort ? 0 : port
         options.hidden = !announce
         // The engine holds on to the log for as long as the C code can call this.
         options.log_context = Unmanaged.passUnretained(log).toOpaque()

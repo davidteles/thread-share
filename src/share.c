@@ -25,6 +25,7 @@
 #define DTLS_MTU 1200
 #define HANDSHAKE_MS 15000 /* a stuck device frees the line for the next one */
 #define IDLE_MS 50000      /* same as OpenThread's border agent */
+#define LEFT_MS 10000      /* it has the network, and some devices leave without a goodbye */
 
 struct share {
     enum share_state state;
@@ -281,8 +282,8 @@ static void continue_session(struct share *share)
             end_session(share);
             return;
         }
-        share->session_deadline = now_ms() + IDLE_MS;
         size_t len = agent_handle(&share->agent, request, (size_t) n, reply);
+        share->session_deadline = now_ms() + (share->agent.dataset_sent ? LEFT_MS : IDLE_MS);
         char text[300];
         agent_describe(request, (size_t) n, text, sizeof(text));
         note(share, "device %u: asked  %s", share->devices, text);
@@ -386,7 +387,8 @@ static void check_clock(struct share *share)
 {
     if (share->state == SHARE_CONNECTED) {
         if (now_ms() >= share->session_deadline) {
-            note(share, "device %u: silent for too long", share->devices);
+            note(share, "device %u: %s", share->devices,
+                 share->agent.dataset_sent ? "has the network and went silent" : "silent for too long");
             end_session(share);
         }
     } else if (now_ms() >= share->expires_at) {

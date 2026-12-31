@@ -245,6 +245,20 @@ def test_a_device_that_goes_silent_does_not_block_the_next_one():
         share.stop()
 
 
+def test_it_is_done_soon_when_the_other_side_leaves_without_a_goodbye():
+    """SmartThings asks for what it needs and then says nothing more."""
+    share = start(BUILD)
+    try:
+        answers = iter([False] * 10 + [True] * 1000)  # the tenth datagram carries the network
+        port, stop = relay(share, lambda: next(answers))
+        share.values["port"] = str(port)
+        assert fetch(BUILD, share) == EXAMPLE
+        stop()
+        assert share.finish(20)[0] == 0
+    finally:
+        share.stop()
+
+
 def test_the_code_is_announced_only_while_it_works():
     from zeroconf import Zeroconf
 

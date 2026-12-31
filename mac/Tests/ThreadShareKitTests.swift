@@ -135,6 +135,25 @@ private func fetch(port: UInt16, code: String) async throws -> Int32 {
     #expect(codes.count == 1)
 }
 
+@Test(arguments: [
+    ("46500", 46500), (" 1024 ", 1024), ("65535", 65535), ("1023", nil), ("65536", nil), ("", nil), ("a", nil),
+])
+func acceptsOnlyPortsThatWork(text: String, port: UInt16?) {
+    #expect(Sharing.port(from: text) == port)
+}
+
+@Test(.timeLimit(.minutes(1))) func usesTheChosenPortOrSaysThatItIsTaken() async throws {
+    let details = try NetworkDetails(hex: example)
+    let port = UInt16.random(in: 20000..<30000)
+    let stream = try Sharing.start(details, port: port, announce: false)
+    let sharing = Task { for await _ in stream {} }
+    defer { sharing.cancel() }
+    let error = #expect(throws: Sharing.CannotStart.self) {
+        try Sharing.start(details, port: port, announce: false)
+    }
+    #expect(error?.localizedDescription == "Sharing can't start: that port is in use.")
+}
+
 @Test func keepsTheNewestLogLines() {
     let log = SessionLog()
     for line in 1...6000 { log.add("line \(line).") }

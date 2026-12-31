@@ -55,7 +55,7 @@ No Thread radio, extra hardware or special Apple permission is needed. A Linux a
      </picture>
    </p>
 
-**Do you separate your networks (VLANs)?** The other border router itself connects to your Mac, not the phone with the app. Let it reach the Mac on **UDP port 46500** while it joins, and let mDNS through between the two networks.
+**Do you separate your networks (VLANs)?** The other border router itself connects to your Mac, not the phone with the app. Let it reach the Mac on **UDP port 46500** while it joins, and let mDNS through between the two networks. You can choose another port in the app under **Thread Share → Settings…**, or with `--port` on the command line.
 
 ## Command line
 
