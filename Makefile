@@ -52,7 +52,8 @@ $(MBEDTLS_READY): scripts/get-mbedtls.sh src/mbedtls_user_config.h
 	touch $@
 
 # The tests run on a copy built with memory and undefined-behavior checks.
-test:
+# The library comes first, because two groups of tests at once would both unpack it into the same folder.
+test: $(MBEDTLS_READY)
 	$(MAKE) BUILD=build/checked SANITIZE="-fsanitize=address,undefined -fno-sanitize-recover=all -DIDLE_MS=8000" \
 		HARDENING= CFLAGS="-O1 -g" build/checked/unit build/checked/thread-share build/checked/thread-fetch
 	./build/checked/unit
