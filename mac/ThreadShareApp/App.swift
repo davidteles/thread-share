@@ -166,7 +166,9 @@ final class AppModel {
         }
     }
 
+    /// Opens one code at a time. Clicks pile up while macOS asks for the Keychain password.
     func share(_ row: Row) {
+        guard listening == nil else { return }
         attempt {
             let details = try demo ? Demo.details : vault.details(for: row.id)
             let routers = finder.networks.map { $0.routers.map { $0.vendor ?? "?" }.sorted().joined(separator: "+") }

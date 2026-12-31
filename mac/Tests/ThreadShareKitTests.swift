@@ -2,6 +2,7 @@ import Foundation
 import Network
 import Testing
 
+@testable import ThreadShareApp
 @testable import ThreadShareKit
 
 /// The example network from Espressif's article on Thread credential sharing. Not a real home.
@@ -117,6 +118,21 @@ private func fetch(port: UInt16, code: String) async throws -> Int32 {
     for secret in [code, "ESP-BR-4760", "c3d8c8cf", "127.0.0.1", "http://home"] {
         #expect(!log.text.contains(secret))
     }
+}
+
+/// A second click can arrive while macOS asks for the Keychain password. It must not open a second code.
+@MainActor @Test(.timeLimit(.minutes(1))) func clickingShareTwiceOpensOneCode() async throws {
+    let model = AppModel(demo: true)
+    let row = try #require(model.rows.first { $0.isRemembered })
+    model.share(row)
+    model.share(row)
+    defer { model.stopSharing() }
+    var codes: Set<String> = []
+    for _ in 0..<30 {
+        if let sharing = model.sharing { codes.insert(sharing.progress.code) }
+        try await Task.sleep(for: .milliseconds(100))
+    }
+    #expect(codes.count == 1)
 }
 
 @Test func keepsTheNewestLogLines() {

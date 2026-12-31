@@ -13,6 +13,7 @@ let package = Package(
         .target(name: "CThreadShare", path: "mac/CThreadShare", linkerSettings: [.unsafeFlags(engine)]),
         .target(name: "ThreadShareKit", dependencies: ["CThreadShare"], path: "mac/ThreadShareKit"),
         .executableTarget(name: "ThreadShareApp", dependencies: ["ThreadShareKit"], path: "mac/ThreadShareApp"),
-        .testTarget(name: "ThreadShareKitTests", dependencies: ["ThreadShareKit"], path: "mac/Tests"),
+        .testTarget(
+            name: "ThreadShareKitTests", dependencies: ["ThreadShareApp", "ThreadShareKit"], path: "mac/Tests"),
     ]
 )
