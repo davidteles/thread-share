@@ -333,9 +333,21 @@ static void continue_handshake(struct share *share)
     }
 }
 
+/* Some devices start over without closing their connection, although they have the network. The same
+ * device may do that until the session ends, and needs the code again. */
+static bool may_talk(const struct share *share, const struct udp_path *from, const uint8_t *datagram, size_t len)
+{
+    if (!share->agent.dataset_sent) {
+        return !share->has_peer || udp_same_peer(from, &share->peer);
+    }
+    bool client_hello =
+        len > 13 && datagram[0] == MBEDTLS_SSL_MSG_HANDSHAKE && datagram[13] == MBEDTLS_SSL_HS_CLIENT_HELLO;
+    return udp_same_peer(from, &share->peer) || (client_hello && udp_same_address(from, &share->peer));
+}
+
 static void continue_with_peer(struct share *share)
 {
-    if (share->state == SHARE_CONNECTED) {
+    if (mbedtls_ssl_is_handshake_over(&share->ssl)) {
         continue_session(share);
     } else {
         continue_handshake(share);
@@ -357,9 +369,16 @@ static void read_datagrams(struct share *share)
         if (n == 0) {
             continue;
         }
-        if (share->has_peer && !udp_same_peer(&from, &share->peer)) {
+        if (!may_talk(share, &from, datagram, (size_t) n)) {
             note(share, "another device sent %zd bytes; one at a time", n);
             continue;
+        }
+        if (share->has_peer && !udp_same_peer(&from, &share->peer)) {
+            note(share, "device %u: starts over", share->devices);
+            if (listen_again(share) != 0) {
+                share->state = SHARE_FAILED;
+                return;
+            }
         }
         if (!share->has_peer) {
             uint8_t id[18];

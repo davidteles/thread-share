@@ -33,6 +33,7 @@ void udp_close(struct udp *udp);
 ssize_t udp_receive(const struct udp *udp, uint8_t *buf, size_t cap, struct udp_path *path);
 int udp_send(const struct udp *udp, const struct udp_path *path, const uint8_t *buf, size_t len);
 bool udp_same_peer(const struct udp_path *a, const struct udp_path *b);
+bool udp_same_address(const struct udp_path *a, const struct udp_path *b); /* any port */
 
 /* The peer's address and port as bytes. Returns the length. */
 size_t udp_peer_id(const struct udp_path *path, uint8_t out[18]);

@@ -163,3 +163,10 @@ bool udp_same_peer(const struct udp_path *a, const struct udp_path *b)
     size_t n = udp_peer_id(a, id_a);
     return n == udp_peer_id(b, id_b) && memcmp(id_a, id_b, n) == 0;
 }
+
+bool udp_same_address(const struct udp_path *a, const struct udp_path *b)
+{
+    uint8_t id_a[18], id_b[18];
+    size_t n = udp_peer_id(a, id_a);
+    return n == udp_peer_id(b, id_b) && memcmp(id_a, id_b, n - 2) == 0;
+}

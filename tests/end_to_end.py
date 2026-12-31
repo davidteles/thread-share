@@ -259,6 +259,23 @@ def test_it_is_done_soon_when_the_other_side_leaves_without_a_goodbye():
         share.stop()
 
 
+def test_the_same_device_may_connect_again_if_it_left_without_a_goodbye():
+    """SmartThings connects up to four times and never closes a connection."""
+    share = start(BUILD)
+    try:
+        answers = iter([False] * 10 + [True] * 1000)
+        port, stop = relay(share, lambda: next(answers))
+        real, share.values["port"] = share.values["port"], str(port)
+        assert fetch(BUILD, share) == EXAMPLE
+        stop()
+        share.values["port"] = real
+        assert fetch(BUILD, share, wrong_code(share.code)) is None
+        assert fetch(BUILD, share) == EXAMPLE
+        assert share.finish()[0] == 0
+    finally:
+        share.stop()
+
+
 def test_the_code_is_announced_only_while_it_works():
     from zeroconf import Zeroconf
 
