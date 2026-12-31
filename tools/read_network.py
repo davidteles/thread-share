@@ -56,6 +56,8 @@ def find(name: str, seconds: float = 180) -> tuple[str, str, int]:
 def read(address: str, port: int, code: str) -> tuple[dict[int, bytes], dict[int, bytes]]:
     """Returns the fields of the network and of the waiting change, without the keys."""
     program = Path(__file__).parent.parent / os.environ.get("BUILD", "build") / "thread-fetch"
+    if not program.exists():
+        raise SystemExit("Run `make` first, then try again.")
     result = subprocess.run(
         [program, address, str(port), "--only-read"], input=f"{code}\n", capture_output=True, text=True, timeout=30
     )

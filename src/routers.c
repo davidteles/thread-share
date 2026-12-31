@@ -1,10 +1,11 @@
 #include "routers.h"
 
-#include <dns_sd.h>
 #include <poll.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+
+#include "mdns.h"
 
 #define MAX_ROUTERS 32
 
@@ -62,6 +63,7 @@ bool routers_find(const uint8_t extended_pan_id[8], char *name, size_t cap, int 
 {
     struct search search = {.extended_pan_id = extended_pan_id};
     DNSServiceRef browser;
+    mdns_prepare();
     if (DNSServiceBrowse(&browser, 0, 0, "_meshcop._udp", NULL, on_router, &search) != 0) {
         return false;
     }

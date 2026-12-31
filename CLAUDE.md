@@ -3,7 +3,7 @@
 Rules for AI coding agents (Claude Code) working in this repository. They add to [SDLC.md](SDLC.md) and `CONTRIBUTING.md`; where they differ, the stricter rule wins. The owner is @davidteles.
 
 ## About this repo
-- Kind: a C engine with a command line (macOS, Linux) and a SwiftUI Mac app (private for now)
+- Kind: a C engine with a command line (macOS, Linux) and a SwiftUI Mac app
 - Tests: `make test`, `make test-app`, `make official`, `uv run tests/real_home_assistant.py` (see [docs/testing.md](docs/testing.md))
 - Checks CI runs: all of the above, `uvx ruff check`, `uvx ruff format --check`, `swift format lint --strict`
 - Version lives in: `VERSION` + `CHANGELOG.md`

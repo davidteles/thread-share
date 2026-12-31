@@ -23,14 +23,11 @@ No Thread radio, extra hardware or special Apple permission is needed. A Linux a
 
 ## How to use it
 
-1. **Build and open the app** (no download yet):
+1. **Get the app.** Download the zip file from the [latest release](../../releases/latest), open it, and move **Thread Share** to your Applications folder. You need a Mac with Apple silicon and macOS 14 or later.
 
-   ```sh
-   make app
-   open "build/Thread Share.app"
-   ```
+   macOS blocks the app the first time, because it isn't notarized: that needs a paid Apple developer account. Try to open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway** ([Apple's guide](https://support.apple.com/en-us/102445)). You can also [build it yourself](#build-it-yourself).
 
-   You need a Mac with macOS 14 or later and Xcode 26 or later. When macOS asks, allow the app to find devices on your local network.
+   When macOS asks, allow the app to find devices on your local network.
 
 2. **Choose your network** and click **Add Details…**. Get its details in one of two ways:
    - **From Home Assistant.** Your browser opens, you log in as an administrator, and the app reads the networks. Home Assistant needs to know your network first. For a network made by an Apple or Google hub, open the Home Assistant app on your phone, go to **Settings → Connectivity → Thread**, and select **Send credentials to Home Assistant**.
@@ -57,7 +54,7 @@ No Thread radio, extra hardware or special Apple permission is needed. A Linux a
 
 **Do you separate your networks (VLANs)?** The other border router itself connects to your Mac, not the phone with the app. Let it reach the Mac on **UDP port 46500** while it joins, and let mDNS through between the two networks. You can choose another port in the app under **Thread Share → Settings…**, or with `--port` on the command line.
 
-**Did the other app say that it joined, but nothing happened?** A real move takes about five minutes, and SmartThings shows the time that's left. If the border router is still on its old network after that, get a one-time code from *its* app and run `uv run tools/read_network.py`. It shows that router's network and whether a move is waiting, and changes nothing.
+**Did the other app say that it joined, but nothing happened?** A real move takes about five minutes, and SmartThings shows the time that's left. If the border router is still on its old network after that, get a one-time code from *its* app and run `uv run tools/read_network.py` in a [copy of this repository](#build-it-yourself). It shows that router's network and whether a move is waiting, and changes nothing.
 
 **Should the network get a new version?** Every Thread network has a version number, and devices keep the newest one. Apple's networks can have version 0, so a border router with a newer network of its own might not switch. **Thread Share → Settings… → Give the network a new version** (or `--renew`) hands the network out with today's date as its version. It was on when a Samsung soundbar joined an Apple network, but we don't know whether it was needed. The name and keys stay the same, but the new version spreads to all devices of the network, and that can't be undone.
 
@@ -70,6 +67,18 @@ make
 ```
 
 It also reads the details from a pipe, so they don't end up in your shell history. On Linux, install `libavahi-compat-libdnssd-dev` first.
+
+## Build it yourself
+
+You need Xcode 26 or later for the app, and [uv](https://docs.astral.sh/uv/) for the tests and tools.
+
+```sh
+git clone https://github.com/davidteles/thread-share.git
+cd thread-share
+make
+make app
+open "build/Thread Share.app"
+```
 
 ## Something doesn't work?
 
@@ -87,7 +96,7 @@ The details of a Thread network work like a Wi-Fi password: whoever has them can
 - **They stay on your Mac**, encrypted so that only this Mac can open them. Other programs that you run could still read them, as with most of your files. They go only to the device that proves it has the code, over an encrypted connection.
 - **The code works once.** It stops after one device, after five minutes, or after ten wrong tries.
 - **Home Assistant:** the app never sees your password, and it signs itself out as soon as it has the networks.
-- **Your network isn't changed.** The app only hands out its details. It refuses requests to change them.
+- **Your network isn't changed**, unless you choose to give it a new version. The app only hands out its details, and refuses requests to change them.
 
 There's no way to take the details back from a device that has them, except by changing the network's key.
 

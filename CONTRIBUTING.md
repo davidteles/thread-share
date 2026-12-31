@@ -5,7 +5,7 @@ The full rules for every stage, with and without AI, are in [SDLC.md](SDLC.md).
 ## Branching strategy (GitHub flow)
 
 - **`main` is protected and always releasable.** Nothing is pushed to it directly. Every change arrives as a pull request.
-  A ruleset will enforce it once the repository is public.
+  A ruleset enforces it.
 - Work happens on short-lived branches, named by type:
 
   | Prefix | For |
